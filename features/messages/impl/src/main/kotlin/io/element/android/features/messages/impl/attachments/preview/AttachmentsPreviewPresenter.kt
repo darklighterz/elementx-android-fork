@@ -28,6 +28,7 @@ import io.element.android.features.messages.impl.attachments.preview.imageeditor
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditor
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditorState
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEdits
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.BrushDefaults
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorPresenter
 import io.element.android.features.messages.impl.attachments.video.MediaOptimizationSelectorState
 import io.element.android.features.messages.impl.attachments.video.VideoCompressionPresetSelector
@@ -423,7 +424,23 @@ class AttachmentsPreviewPresenter(
                 }
                 is AttachmentsPreviewEvent.UpdateImageBrushSize -> {
                     val pendingState = imageEditorState ?: return
-                    imageEditorState = pendingState.copy(brushSizeFraction = event.sizeFraction)
+                    imageEditorState = pendingState.copy(
+                        brushSizeFraction = event.sizeFraction,
+                        // Each tool has its own size scale, so switching size also marks the
+                        // polygon as filled or outlined to match what was picked.
+                    )
+                }
+                is AttachmentsPreviewEvent.UpdateAnnotationTool -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(
+                        activeTool = event.tool,
+                        // Size scales differ per tool, so adopt that tool's default on switch.
+                        brushSizeFraction = BrushDefaults.defaultSizeFor(event.tool),
+                    )
+                }
+                is AttachmentsPreviewEvent.UpdatePolygonFilled -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(polygonFilled = event.filled)
                 }
                 AttachmentsPreviewEvent.UndoImageStroke -> {
                     val pendingState = imageEditorState ?: return

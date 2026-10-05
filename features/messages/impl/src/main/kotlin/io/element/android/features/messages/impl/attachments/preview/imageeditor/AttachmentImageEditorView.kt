@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,8 +107,10 @@ fun AttachmentImageEditorView(
     onResetClick: () -> Unit,
     onToggleDrawMode: () -> Unit = {},
     onStrokeFinished: (AnnotationStroke) -> Unit = {},
+    onToolChange: (AnnotationTool) -> Unit = {},
     onBrushColorChange: (Int) -> Unit = {},
     onBrushSizeChange: (Float) -> Unit = {},
+    onPolygonFilledChange: (Boolean) -> Unit = {},
     onUndoStroke: () -> Unit = {},
     onClearStrokes: () -> Unit = {},
     onCancelClick: () -> Unit,
@@ -152,7 +157,7 @@ fun AttachmentImageEditorView(
                     TextButton(
                         text = stringResource(
                             if (state.isDrawMode) {
-                                R.string.screen_image_edition_crop
+                                R.string.screen_image_edition_save_drawing
                             } else {
                                 R.string.screen_image_edition_draw
                             }
@@ -182,8 +187,10 @@ fun AttachmentImageEditorView(
             if (state.isDrawMode) {
                 DrawToolbar(
                     state = state,
+                    onToolChange = onToolChange,
                     onBrushColorChange = onBrushColorChange,
                     onBrushSizeChange = onBrushSizeChange,
+                    onPolygonFilledChange = onPolygonFilledChange,
                     onUndoStroke = onUndoStroke,
                     onClearStrokes = onClearStrokes,
                 )
@@ -267,12 +274,14 @@ fun AttachmentImageEditorView(
     }
 }
 
-/** Toolbar shown while the free-draw pen is active: colour, size, undo and clear. */
+/** Toolbar shown while the annotation tools are active: tool, colour, size, undo and clear. */
 @Composable
 private fun ColumnScope.DrawToolbar(
     state: AttachmentImageEditorState,
+    onToolChange: (AnnotationTool) -> Unit,
     onBrushColorChange: (Int) -> Unit,
     onBrushSizeChange: (Float) -> Unit,
+    onPolygonFilledChange: (Boolean) -> Unit,
     onUndoStroke: () -> Unit,
     onClearStrokes: () -> Unit,
 ) {
@@ -282,6 +291,7 @@ private fun ColumnScope.DrawToolbar(
     val iconColor = ElementTheme.colors.iconPrimary
     val selectedColor = ElementTheme.colors.iconPrimary
     val unselectedColor = ElementTheme.colors.borderInteractivePrimary
+    val tool = state.activeTool
     Column(
         modifier = Modifier
             .align(Alignment.CenterHorizontally)
@@ -289,11 +299,41 @@ private fun ColumnScope.DrawToolbar(
             .navigationBarsPadding()
             .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            AnnotationTool.entries.forEach { candidate ->
+                val label = stringResource(toolLabelRes(candidate))
+                val isSelected = tool == candidate
+                IconButton(
+                    onClick = { onToolChange(candidate) },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = label
+                            stateDescription = if (isSelected) selectedStateLabel else notSelectedStateLabel
+                        }
+                ) {
+                    ToolGlyph(
+                        tool = candidate,
+                        tint = if (isSelected) selectedColor else iconColor,
+                    )
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BrushDefaults.sizes.forEach { size ->
-                val label = stringResource(R.string.screen_image_edition_a11y_brush_size, (size * 1000).toInt().toString())
+            BrushDefaults.sizesFor(tool).forEach { size ->
+                val label = when (tool) {
+                    AnnotationTool.POLYGON -> stringResource(
+                        R.string.screen_image_edition_a11y_polygon_alpha,
+                        (size * 100).toInt().toString(),
+                    )
+                    AnnotationTool.AIRBRUSH -> stringResource(
+                        R.string.screen_image_edition_a11y_airbrush_size,
+                        (size * 1000).toInt().toString(),
+                    )
+                    else -> stringResource(R.string.screen_image_edition_a11y_brush_size, (size * 1000).toInt().toString())
+                }
                 val isSelected = state.brushSizeFraction == size
                 IconButton(
                     onClick = { onBrushSizeChange(size) },
@@ -305,10 +345,36 @@ private fun ColumnScope.DrawToolbar(
                         }
                 ) {
                     Canvas(modifier = Modifier.size(28.dp)) {
-                        drawCircle(
-                            color = iconColor,
-                            radius = (size * 1600f).coerceIn(3f, 13f),
-                        )
+                        val radius = when (tool) {
+                            AnnotationTool.AIRBRUSH -> (size * 260f).coerceIn(4f, 13f)
+                            else -> (size * 1600f).coerceIn(3f, 13f)
+                        }
+                        drawCircle(color = iconColor, radius = radius)
+                    }
+                }
+            }
+            if (tool == AnnotationTool.POLYGON) {
+                val fillLabel = stringResource(R.string.screen_image_edition_a11y_polygon_fill)
+                val isFilled = state.polygonFilled
+                IconButton(
+                    onClick = { onPolygonFilledChange(!isFilled) },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = fillLabel
+                            stateDescription = if (isFilled) selectedStateLabel else notSelectedStateLabel
+                        }
+                ) {
+                    Canvas(modifier = Modifier.size(28.dp)) {
+                        if (isFilled) {
+                            drawCircle(color = iconColor, radius = 11f)
+                        } else {
+                            drawCircle(
+                                color = iconColor,
+                                radius = 11f,
+                                style = Stroke(width = 4f),
+                            )
+                        }
                     }
                 }
             }
@@ -357,6 +423,85 @@ private fun ColumnScope.DrawToolbar(
                 enabled = hasStrokes,
                 onClick = onClearStrokes,
             )
+        }
+        if (tool == AnnotationTool.POLYGON) {
+            Text(
+                text = stringResource(R.string.screen_image_edition_hint_double_tap_to_close),
+                color = ElementTheme.colors.textSecondary,
+                style = ElementTheme.typography.fontBodySmRegular,
+            )
+        }
+    }
+}
+
+/** The resource holding the accessibility label for [tool]. */
+private fun toolLabelRes(tool: AnnotationTool): Int = when (tool) {
+    AnnotationTool.PEN -> R.string.screen_image_edition_a11y_tool_pen
+    AnnotationTool.LINE -> R.string.screen_image_edition_a11y_tool_line
+    AnnotationTool.POLYGON -> R.string.screen_image_edition_a11y_tool_polygon
+    AnnotationTool.AIRBRUSH -> R.string.screen_image_edition_a11y_tool_airbrush
+}
+
+/**
+ * Draws the tool's glyph. Compound has no pen/brush/line/polygon icons, so the glyphs are drawn as
+ * paths that hint at what each tool does.
+ */
+@Composable
+private fun ToolGlyph(
+    tool: AnnotationTool,
+    tint: Color,
+) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val width = size.width
+        val height = size.height
+        val strokeWidth = 2.5f
+        when (tool) {
+            AnnotationTool.PEN -> {
+                drawLine(
+                    color = tint,
+                    start = Offset(width * 0.62f, height * 0.14f),
+                    end = Offset(width * 0.86f, height * 0.38f),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round,
+                )
+                val nib = Path().apply {
+                    moveTo(width * 0.62f, height * 0.14f)
+                    lineTo(width * 0.30f, height * 0.62f)
+                    lineTo(width * 0.14f, height * 0.86f)
+                    lineTo(width * 0.38f, height * 0.70f)
+                    close()
+                }
+                drawPath(path = nib, color = tint)
+            }
+            AnnotationTool.LINE -> {
+                drawLine(
+                    color = tint,
+                    start = Offset(width * 0.16f, height * 0.84f),
+                    end = Offset(width * 0.84f, height * 0.16f),
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round,
+                )
+            }
+            AnnotationTool.POLYGON -> {
+                val path = Path().apply {
+                    moveTo(width * 0.50f, height * 0.14f)
+                    lineTo(width * 0.86f, height * 0.60f)
+                    lineTo(width * 0.22f, height * 0.86f)
+                    close()
+                }
+                drawPath(
+                    path = path,
+                    color = tint,
+                    style = Stroke(width = strokeWidth, join = StrokeJoin.Round),
+                )
+            }
+            AnnotationTool.AIRBRUSH -> {
+                drawCircle(color = tint, radius = 3.2f, center = Offset(width * 0.26f, height * 0.30f))
+                drawCircle(color = tint, radius = 2.4f, center = Offset(width * 0.46f, height * 0.22f))
+                drawCircle(color = tint, radius = 4.0f, center = Offset(width * 0.62f, height * 0.44f))
+                drawCircle(color = tint, radius = 3.0f, center = Offset(width * 0.78f, height * 0.66f))
+                drawCircle(color = tint, radius = 4.4f, center = Offset(width * 0.40f, height * 0.72f))
+            }
         }
     }
 }
@@ -469,56 +614,116 @@ private fun BoxScope.CropEditorCanvas(
         val latestCropRect by rememberUpdatedState(state.edits.cropRect)
         val drawGuidelines = dragTarget == CropDragTarget.Move || state.previewDebug
         val isDrawMode = state.isDrawMode
+        val activeTool = state.activeTool
         val latestBrushColorArgb by rememberUpdatedState(state.brushColorArgb)
         val latestBrushSizeFraction by rememberUpdatedState(state.brushSizeFraction)
-        // The in-progress stroke is only used to render the line under the finger; the committed
-        // version is appended to the state when the gesture ends.
+        val latestPolygonFilled by rememberUpdatedState(state.polygonFilled)
+        // Read through these inside the gesture loops: pointerInput only restarts on a key change, so
+        // a closure over the composable's current values would go stale as corners are committed.
+        val latestImageRect by rememberUpdatedState(imageRect)
+        val latestStrokes by rememberUpdatedState(state.edits.strokes)
+        // The in-progress mark is only rendered under the finger; its committed copy is appended to
+        // the state when the gesture ends.
         var inProgressStroke by remember { mutableStateOf<AnnotationStroke?>(null) }
         val latestOnStrokeFinished by rememberUpdatedState(onStrokeFinished)
+        // Leaving the annotation tools drops the mark still under the finger, which would otherwise
+        // stay painted on screen while the crop handles come back.
+        LaunchedEffect(isDrawMode) {
+            if (!isDrawMode) {
+                inProgressStroke = null
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(isDrawMode) {
+                .pointerInput(isDrawMode, activeTool) {
                     if (isDrawMode) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            down.consume()
-                            val boundsWidth = imageRect.width.takeIf { it > 0f } ?: size.width.toFloat()
-                            val boundsHeight = imageRect.height.takeIf { it > 0f } ?: size.height.toFloat()
-                            val originX = imageRect.left
-                            val originY = imageRect.top
-                            val points = mutableListOf(
-                                Offset(
-                                    ((down.position.x - originX) / boundsWidth).coerceIn(0f, 1f),
-                                    ((down.position.y - originY) / boundsHeight).coerceIn(0f, 1f),
+                        fun toNormalized(position: Offset): Offset {
+                            val rect = latestImageRect
+                            val width = rect.width.takeIf { it > 0f } ?: size.width.toFloat()
+                            val height = rect.height.takeIf { it > 0f } ?: size.height.toFloat()
+                            return Offset(
+                                ((position.x - rect.left) / width).coerceIn(0f, 1f),
+                                ((position.y - rect.top) / height).coerceIn(0f, 1f),
+                            )
+                        }
+
+                        fun makeMark(points: List<Offset>) = AnnotationStroke(
+                            points = points.toImmutableList(),
+                            widthFraction = latestBrushSizeFraction,
+                            colorArgb = when (activeTool) {
+                                AnnotationTool.AIRBRUSH -> withAlpha(latestBrushColorArgb, BrushDefaults.AIRBRUSH_ALPHA)
+                                AnnotationTool.POLYGON -> if (latestPolygonFilled) {
+                                    withAlpha(latestBrushColorArgb, latestBrushSizeFraction)
+                                } else {
+                                    latestBrushColorArgb
+                                }
+                                else -> latestBrushColorArgb
+                            },
+                            tool = activeTool,
+                            polygonFilled = latestPolygonFilled,
+                        )
+
+                        if (activeTool == AnnotationTool.POLYGON) {
+                            // Tap to add a corner; double-tap to close the shape. Corners that are
+                            // tapped faster than a double-tap gesture do not register, because the
+                            // gesture detector holds the first tap to see whether a second follows.
+                            awaitEachGesture {
+                                var current = latestStrokes.lastOrNull()
+                                    ?.takeIf { it.tool == AnnotationTool.POLYGON && it.points.size >= 3 }
+                                val down = awaitFirstDown()
+                                down.consume()
+                                val tapped = toNormalized(down.position)
+                                val existing = current?.points.orEmpty()
+                                val newPoints = existing + tapped
+                                inProgressStroke = makeMark(newPoints).copy(
+                                    colorArgb = withAlpha(latestBrushColorArgb, latestBrushSizeFraction),
                                 )
-                            )
-                            var active = AnnotationStroke(
-                                points = points.toImmutableList(),
-                                widthFraction = latestBrushSizeFraction,
-                                colorArgb = latestBrushColorArgb,
-                            )
-                            inProgressStroke = active
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                if (event.changes.none { it.pressed }) break
-                                event.changes.forEach { change ->
-                                    if (change.pressed) {
-                                        change.consume()
-                                        points.add(
-                                            Offset(
-                                                ((change.position.x - originX) / boundsWidth).coerceIn(0f, 1f),
-                                                ((change.position.y - originY) / boundsHeight).coerceIn(0f, 1f),
-                                            )
-                                        )
+                                val secondDown = waitForUpOrCancellation()
+                                var closed = false
+                                if (secondDown != null) {
+                                    secondDown.consume()
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.any { it.pressed }) {
+                                        // A second tap arrived: close the polygon.
+                                        closed = true
                                     }
                                 }
-                                active = active.copy(points = points.toImmutableList())
-                                inProgressStroke = active
+                                inProgressStroke = null
+                                val finished = makeMark(newPoints)
+                                if (closed) {
+                                    if (newPoints.size >= 3) {
+                                        latestOnStrokeFinished(finished)
+                                    }
+                                } else {
+                                    // Committing each corner immediately makes undo step back one
+                                    // corner at a time, which is what a mistake needs.
+                                    latestOnStrokeFinished(finished)
+                                }
                             }
-                            inProgressStroke = null
-                            if (points.size >= 2) {
-                                latestOnStrokeFinished(active)
+                        } else {
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                down.consume()
+                                val points = mutableListOf(toNormalized(down.position))
+                                var active = makeMark(points)
+                                inProgressStroke = active
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.none { it.pressed }) break
+                                    event.changes.forEach { change ->
+                                        if (change.pressed) {
+                                            change.consume()
+                                            points.add(toNormalized(change.position))
+                                        }
+                                    }
+                                    active = makeMark(points)
+                                    inProgressStroke = active
+                                }
+                                inProgressStroke = null
+                                if (active.isDrawable) {
+                                    latestOnStrokeFinished(active)
+                                }
                             }
                         }
                     } else {
@@ -604,28 +809,71 @@ private fun DrawScope.drawAnnotationStroke(
     canvasHeight: Float,
 ) {
     if (stroke.points.isEmpty()) return
-    val strokeWidth = stroke.widthFraction * min(canvasWidth, canvasHeight)
-    val path = Path()
-    stroke.points.forEachIndexed { index, point ->
-        val x = point.x * canvasWidth
-        val y = point.y * canvasHeight
-        if (index == 0) {
-            path.moveTo(x, y)
-        } else {
-            path.lineTo(x, y)
+    val shorterSide = min(canvasWidth, canvasHeight)
+    when (stroke.tool) {
+        AnnotationTool.PEN, AnnotationTool.LINE -> {
+            val path = Path()
+            stroke.points.forEachIndexed { index, point ->
+                val x = point.x * canvasWidth
+                val y = point.y * canvasHeight
+                if (index == 0) {
+                    path.moveTo(x, y)
+                } else {
+                    path.lineTo(x, y)
+                }
+            }
+            drawPath(
+                path = path,
+                // No alpha override: an in-progress mark and a committed one must look identical,
+                // otherwise the mark appears to change/disappear the moment the finger lifts.
+                color = Color(stroke.colorArgb),
+                style = Stroke(
+                    width = stroke.widthFraction * shorterSide,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+
+        AnnotationTool.POLYGON -> {
+            val path = Path()
+            stroke.points.forEachIndexed { index, point ->
+                val x = point.x * canvasWidth
+                val y = point.y * canvasHeight
+                if (index == 0) {
+                    path.moveTo(x, y)
+                } else {
+                    path.lineTo(x, y)
+                }
+            }
+            if (stroke.points.size >= 3) {
+                path.close()
+            }
+            drawPath(
+                path = path,
+                color = Color(stroke.colorArgb),
+                style = if (stroke.polygonFilled) {
+                    Fill
+                } else {
+                    Stroke(
+                        width = BrushDefaults.POLYGON_OUTLINE_FRACTION * shorterSide,
+                        join = StrokeJoin.Round,
+                    )
+                },
+            )
+        }
+
+        AnnotationTool.AIRBRUSH -> {
+            val radius = stroke.widthFraction * shorterSide
+            stroke.airbrushSpots().forEach { spot ->
+                drawCircle(
+                    color = Color(stroke.colorArgb),
+                    radius = radius,
+                    center = Offset(spot.x * canvasWidth, spot.y * canvasHeight),
+                )
+            }
         }
     }
-    drawPath(
-        path = path,
-        // No alpha override: an in-progress stroke and a committed one must look identical,
-        // otherwise the mark appears to change/disappear the moment the finger lifts.
-        color = Color(stroke.colorArgb),
-        style = Stroke(
-            width = strokeWidth,
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round,
-        ),
-    )
 }
 
 @Composable

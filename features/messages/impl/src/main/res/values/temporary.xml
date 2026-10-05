@@ -8,11 +8,19 @@
 
 <resources>
     <string name="screen_image_edition_draw">Draw</string>
-    <string name="screen_image_edition_crop">Crop</string>
-    <string name="screen_image_edition_a11y_undo_last_stroke">Undo last stroke</string>
-    <string name="screen_image_edition_a11y_clear_strokes">Clear all drawings</string>
+    <string name="screen_image_edition_save_drawing">Save</string>
+    <string name="screen_image_edition_a11y_undo_last_stroke">Undo</string>
+    <string name="screen_image_edition_a11y_clear_strokes">Clear all</string>
     <string name="screen_image_edition_a11y_brush_color">Colour %1$s</string>
-    <string name="screen_image_edition_a11y_brush_size">Brush size %1$s</string>
+    <string name="screen_image_edition_a11y_brush_size">Size %1$s</string>
+    <string name="screen_image_edition_a11y_polygon_alpha">Fill strength %1$s%%</string>
+    <string name="screen_image_edition_a11y_airbrush_size">Spray size %1$s</string>
     <string name="screen_image_edition_a11y_brush_swatch_state_selected">Selected</string>
     <string name="screen_image_edition_a11y_brush_swatch_state_not_selected">Not selected</string>
+    <string name="screen_image_edition_a11y_tool_pen">Pen</string>
+    <string name="screen_image_edition_a11y_tool_line">Line</string>
+    <string name="screen_image_edition_a11y_tool_polygon">Shape</string>
+    <string name="screen_image_edition_a11y_tool_airbrush">Airbrush</string>
+    <string name="screen_image_edition_a11y_polygon_fill">Fill shapes</string>
+    <string name="screen_image_edition_hint_double_tap_to_close">Double-tap to close the shape</string>
 </resources>

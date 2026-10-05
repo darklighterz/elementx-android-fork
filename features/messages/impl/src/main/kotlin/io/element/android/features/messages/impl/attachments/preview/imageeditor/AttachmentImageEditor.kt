@@ -15,6 +15,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.net.Uri
+import androidx.compose.ui.geometry.Offset
 import androidx.exifinterface.media.ExifInterface
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -227,22 +228,64 @@ private fun drawStrokes(
         strokeJoin = Paint.Join.ROUND
         isAntiAlias = true
     }
+    val shorterSide = min(width, height).toFloat()
+    // Maps a normalized point onto the cropped bitmap's coordinate space.
+    fun pointToPixels(point: Offset) = floatArrayOf(
+        point.x.coerceIn(0f, 1f) * targetWidth - cropLeft,
+        point.y.coerceIn(0f, 1f) * targetHeight - cropTop,
+    )
 
-    strokes.forEach { stroke ->
-        if (stroke.points.size < 2) return@forEach
-        paint.color = stroke.colorArgb
-        paint.strokeWidth = (stroke.widthFraction * min(width, height)).coerceAtLeast(1f)
-        val path = Path()
-        stroke.points.forEachIndexed { index, point ->
-            val x = point.x.coerceIn(0f, 1f) * targetWidth - cropLeft
-            val y = point.y.coerceIn(0f, 1f) * targetHeight - cropTop
-            if (index == 0) {
-                path.moveTo(x, y)
-            } else {
-                path.lineTo(x, y)
+    strokes.forEach forEachStroke@ { stroke ->
+        if (!stroke.isDrawable) return@forEachStroke
+        when (stroke.tool) {
+            AnnotationTool.PEN, AnnotationTool.LINE -> {
+                paint.style = Paint.Style.STROKE
+                paint.color = stroke.colorArgb
+                paint.strokeWidth = (stroke.widthFraction * shorterSide).coerceAtLeast(1f)
+                val path = Path()
+                stroke.points.forEachIndexed { index, point ->
+                    val mapped = pointToPixels(point)
+                    if (index == 0) {
+                        path.moveTo(mapped[0], mapped[1])
+                    } else {
+                        path.lineTo(mapped[0], mapped[1])
+                    }
+                }
+                canvas.drawPath(path, paint)
+            }
+
+            AnnotationTool.POLYGON -> {
+                val path = Path()
+                stroke.points.forEachIndexed { index, point ->
+                    val mapped = pointToPixels(point)
+                    if (index == 0) {
+                        path.moveTo(mapped[0], mapped[1])
+                    } else {
+                        path.lineTo(mapped[0], mapped[1])
+                    }
+                }
+                path.close()
+                if (stroke.polygonFilled) {
+                    paint.style = Paint.Style.FILL
+                    paint.color = stroke.colorArgb
+                } else {
+                    paint.style = Paint.Style.STROKE
+                    paint.color = stroke.colorArgb
+                    paint.strokeWidth = (BrushDefaults.POLYGON_OUTLINE_FRACTION * shorterSide).coerceAtLeast(1f)
+                }
+                canvas.drawPath(path, paint)
+            }
+
+            AnnotationTool.AIRBRUSH -> {
+                paint.style = Paint.Style.FILL
+                paint.color = stroke.colorArgb
+                val spotRadius = (stroke.widthFraction * shorterSide).coerceAtLeast(1f)
+                stroke.airbrushSpots().forEach { spot ->
+                    val mapped = pointToPixels(spot)
+                    canvas.drawCircle(mapped[0], mapped[1], spotRadius, paint)
+                }
             }
         }
-        canvas.drawPath(path, paint)
     }
     return mutableBitmap
 }

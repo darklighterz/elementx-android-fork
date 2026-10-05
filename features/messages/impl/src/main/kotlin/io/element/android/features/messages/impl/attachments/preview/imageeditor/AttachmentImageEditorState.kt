@@ -22,10 +22,12 @@ private const val MIN_CROP_SIZE = 0.1f
 data class AttachmentImageEditorState(
     val localMedia: LocalMedia,
     val edits: AttachmentImageEdits,
-    // Whether the free-draw pen is active instead of the crop tool
+    // Whether the annotation tools are active instead of the crop tool
     val isDrawMode: Boolean = false,
+    val activeTool: AnnotationTool = BrushDefaults.defaultTool,
     val brushColorArgb: Int = BrushDefaults.defaultColorArgb,
     val brushSizeFraction: Float = BrushDefaults.defaultSizeFraction,
+    val polygonFilled: Boolean = true,
     // For preview only
     val previewDebug: Boolean,
 )
@@ -57,6 +59,12 @@ data class AttachmentImageEdits(
     fun undoLastStroke() = if (strokes.isEmpty()) this else copy(strokes = strokes.dropLast(1).toImmutableList())
 
     fun clearStrokes() = if (strokes.isEmpty()) this else copy(strokes = persistentListOf())
+
+    fun removeStrokeAt(index: Int) = if (index !in strokes.indices) {
+        this
+    } else {
+        copy(strokes = strokes.toMutableList().also { it.removeAt(index) }.toImmutableList())
+    }
 
     fun rotateAntiClockwise(): AttachmentImageEdits {
         return copy(

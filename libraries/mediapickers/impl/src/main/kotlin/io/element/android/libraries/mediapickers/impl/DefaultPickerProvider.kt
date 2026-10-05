@@ -145,10 +145,10 @@ class DefaultPickerProvider(
         return if (LocalInspectionMode.current) {
             NoOpPickerLauncher { onResult(null) }
         } else {
-            val tmpFile = remember { getTemporaryFile("photo.jpg") }
+            val tmpFile = remember { temporaryCaptureFile("photo.jpg") }
             val tmpFileUri = remember(tmpFile) { getTemporaryUri(tmpFile) }
             rememberPickerLauncher(type = PickerType.Camera.Photo(tmpFileUri)) { success ->
-                onResult(if (success) tmpFileUri else null)
+                onResult(if (success && tmpFile.hasCaptureContent()) tmpFileUri else null)
             }
         }
     }
@@ -162,14 +162,35 @@ class DefaultPickerProvider(
         return if (LocalInspectionMode.current) {
             NoOpPickerLauncher { onResult(null) }
         } else {
-            val tmpFile = remember { getTemporaryFile("video.mp4") }
+            val tmpFile = remember { temporaryCaptureFile("video.mp4") }
             val tmpFileUri = remember(tmpFile) { getTemporaryUri(tmpFile) }
             rememberPickerLauncher(type = PickerType.Camera.Video(tmpFileUri)) { success ->
                 // Execute callback
-                onResult(if (success) tmpFileUri else null)
+                onResult(if (success && tmpFile.hasCaptureContent()) tmpFileUri else null)
             }
         }
     }
+
+    /**
+     * The file a camera app writes its capture to.
+     *
+     * It is created empty up front, because `ACTION_IMAGE_CAPTURE` requires the destination to
+     * already exist: a camera that opens the uri itself instead of asking us to create it fails
+     * with `FileNotFoundException` when the path is missing, and the capture is lost.
+     */
+    private fun temporaryCaptureFile(
+        filename: String,
+    ): File {
+        return getTemporaryFile(filename).also { file ->
+            file.parentFile?.mkdirs()
+            if (!file.exists()) {
+                file.createNewFile()
+            }
+        }
+    }
+
+    /** Whether a completed capture actually wrote anything, so a silent camera is not reported as success. */
+    private fun File.hasCaptureContent(): Boolean = length() > 0L
 
     private fun getTemporaryFile(
         filename: String,
