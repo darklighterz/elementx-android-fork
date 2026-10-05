@@ -72,6 +72,8 @@ fun anAttachmentsPreviewState(
     imageEditorState: AttachmentImageEditorState? = null,
     mediaOptimizationSelectorState: MediaOptimizationSelectorState = aMediaOptimisationSelectorState(),
     displayFileTooLargeError: Boolean = false,
+    displayImageEditError: Boolean = false,
+    imageEditErrorReason: String? = null,
     currentIndex: Int = 0,
 ) = AttachmentsPreviewState(
     attachments = persistentListOf(
@@ -82,7 +84,8 @@ fun anAttachmentsPreviewState(
     imageEditorState = imageEditorState,
     canEditImage = true,
     isApplyingImageEdits = false,
-    displayImageEditError = false,
+    displayImageEditError = displayImageEditError,
+    imageEditErrorReason = imageEditErrorReason,
     sendActionState = sendActionState,
     textEditorState = textEditorState,
     mediaOptimizationSelectorState = mediaOptimizationSelectorState,
@@ -113,6 +116,7 @@ fun anAttachmentsPreviewGalleryState(
     canEditImage = false,
     isApplyingImageEdits = false,
     displayImageEditError = false,
+    imageEditErrorReason = null,
     sendActionState = sendActionState,
     textEditorState = textEditorState,
     mediaOptimizationSelectorState = mediaOptimizationSelectorState,

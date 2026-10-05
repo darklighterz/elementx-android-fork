@@ -22,6 +22,8 @@ data class AttachmentsPreviewState(
     val canEditImage: Boolean,
     val isApplyingImageEdits: Boolean,
     val displayImageEditError: Boolean,
+    /** The failure behind [displayImageEditError], shown so the error is diagnosable. */
+    val imageEditErrorReason: String?,
     val sendActionState: SendActionState,
     val textEditorState: TextEditorState,
     val mediaOptimizationSelectorState: MediaOptimizationSelectorState,

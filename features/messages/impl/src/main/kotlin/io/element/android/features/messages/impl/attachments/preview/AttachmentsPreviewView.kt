@@ -207,6 +207,7 @@ fun AttachmentsPreviewView(
         sendActionState = state.sendActionState,
         isApplyingImageEdits = state.isApplyingImageEdits,
         displayImageEditError = state.displayImageEditError,
+        imageEditErrorReason = state.imageEditErrorReason,
         onDismissImageEditError = { state.eventSink(AttachmentsPreviewEvent.ClearImageEditError) },
         onDismissClick = ::postClearSendState,
         onRetryClick = ::postSendAttachment
@@ -218,6 +219,7 @@ private fun AttachmentSendStateView(
     sendActionState: SendActionState,
     isApplyingImageEdits: Boolean,
     displayImageEditError: Boolean,
+    imageEditErrorReason: String?,
     onDismissImageEditError: () -> Unit,
     onDismissClick: () -> Unit,
     onRetryClick: () -> Unit
@@ -234,7 +236,9 @@ private fun AttachmentSendStateView(
         displayImageEditError -> {
             AlertDialog(
                 title = stringResource(CommonStrings.common_error),
-                content = stringResource(CommonStrings.common_something_went_wrong_message),
+                // Showing the cause: the generic message alone made this impossible to diagnose.
+                content = imageEditErrorReason
+                    ?: stringResource(CommonStrings.common_something_went_wrong_message),
                 onDismiss = onDismissImageEditError,
             )
         }

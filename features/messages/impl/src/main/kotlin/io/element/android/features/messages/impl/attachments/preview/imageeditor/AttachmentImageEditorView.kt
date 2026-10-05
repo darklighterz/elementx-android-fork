@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -625,10 +626,15 @@ private fun BoxScope.CropEditorCanvas(
         // The in-progress mark is only rendered under the finger; its committed copy is appended to
         // the state when the gesture ends.
         var inProgressStroke by remember { mutableStateOf<AnnotationStroke?>(null) }
+        // Corners of the polygon currently being built; it becomes one mark when closed.
+        var pendingPolygonPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
         val latestOnStrokeFinished by rememberUpdatedState(onStrokeFinished)
         // Leaving the annotation tools drops the mark still under the finger, which would otherwise
         // stay painted on screen while the crop handles come back.
-        LaunchedEffect(isDrawMode) {
+        LaunchedEffect(isDrawMode, activeTool) {
+            if (!isDrawMode || activeTool != AnnotationTool.POLYGON) {
+                pendingPolygonPoints = emptyList()
+            }
             if (!isDrawMode) {
                 inProgressStroke = null
             }
@@ -665,42 +671,26 @@ private fun BoxScope.CropEditorCanvas(
                         )
 
                         if (activeTool == AnnotationTool.POLYGON) {
-                            // Tap to add a corner; double-tap to close the shape. Corners that are
-                            // tapped faster than a double-tap gesture do not register, because the
-                            // gesture detector holds the first tap to see whether a second follows.
-                            awaitEachGesture {
-                                var current = latestStrokes.lastOrNull()
-                                    ?.takeIf { it.tool == AnnotationTool.POLYGON && it.points.size >= 3 }
-                                val down = awaitFirstDown()
-                                down.consume()
-                                val tapped = toNormalized(down.position)
-                                val existing = current?.points.orEmpty()
-                                val newPoints = existing + tapped
-                                inProgressStroke = makeMark(newPoints).copy(
-                                    colorArgb = withAlpha(latestBrushColorArgb, latestBrushSizeFraction),
-                                )
-                                val secondDown = waitForUpOrCancellation()
-                                var closed = false
-                                if (secondDown != null) {
-                                    secondDown.consume()
-                                    val event = awaitPointerEvent()
-                                    if (event.changes.any { it.pressed }) {
-                                        // A second tap arrived: close the polygon.
-                                        closed = true
+                            // Tap to add each corner, double-tap to close the shape. detectTapGestures
+                            // handles the double-tap timing, so a corner is never dropped: it holds a
+                            // single tap for the double-tap window and then reports it as onTap.
+                            // The corners stay pending until the shape is closed, so the shape reads
+                            // as one mark and undo removes the whole polygon.
+                            detectTapGestures(
+                                onTap = { offset ->
+                                    val newPoints = pendingPolygonPoints + toNormalized(offset)
+                                    pendingPolygonPoints = newPoints
+                                    inProgressStroke = makeMark(newPoints)
+                                },
+                                onDoubleTap = {
+                                    val pending = pendingPolygonPoints
+                                    if (pending.size >= 3) {
+                                        latestOnStrokeFinished(makeMark(pending))
                                     }
-                                }
-                                inProgressStroke = null
-                                val finished = makeMark(newPoints)
-                                if (closed) {
-                                    if (newPoints.size >= 3) {
-                                        latestOnStrokeFinished(finished)
-                                    }
-                                } else {
-                                    // Committing each corner immediately makes undo step back one
-                                    // corner at a time, which is what a mistake needs.
-                                    latestOnStrokeFinished(finished)
-                                }
-                            }
+                                    pendingPolygonPoints = emptyList()
+                                    inProgressStroke = null
+                                },
+                            )
                         } else {
                             awaitEachGesture {
                                 val down = awaitFirstDown()

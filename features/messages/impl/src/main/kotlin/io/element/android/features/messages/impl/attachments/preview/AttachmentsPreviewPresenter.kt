@@ -106,6 +106,7 @@ class AttachmentsPreviewPresenter(
         var imageEditorState by remember { mutableStateOf<AttachmentImageEditorState?>(null) }
         var isApplyingImageEdits by remember { mutableStateOf(false) }
         var displayImageEditError by remember { mutableStateOf(false) }
+        var imageEditErrorReason by remember { mutableStateOf<String?>(null) }
         var editedTempFiles by remember { mutableStateOf<Map<Int, File>>(emptyMap()) }
 
         val markdownTextEditorState = rememberMarkdownTextEditorState(initialText = null, initialFocus = false)
@@ -401,6 +402,18 @@ class AttachmentsPreviewPresenter(
                             },
                             onFailure = {
                                 Timber.e(it, "Failed to apply image edits")
+                                // Surface the real cause: the dialog alone says nothing actionable.
+                                val reason = "${it::class.java.simpleName}: ${it.message.orEmpty()}".trim()
+                                android.util.Log.e(
+                                    "EXDEBUG",
+                                    "exportEdits failed: $reason (uri=${pendingState.localMedia.uri}, " +
+                                        "strokes=${pendingState.edits.strokes.size}, " +
+                                        "strokesDrawable=${pendingState.edits.strokes.count { s -> s.isDrawable }}, " +
+                                        "tools=${pendingState.edits.strokes.map { s -> s.tool }}, " +
+                                        "crop=${pendingState.edits.cropRect})",
+                                    it,
+                                )
+                                imageEditErrorReason = reason
                                 displayImageEditError = true
                             }
                         )
@@ -409,6 +422,7 @@ class AttachmentsPreviewPresenter(
                 }
                 AttachmentsPreviewEvent.ClearImageEditError -> {
                     displayImageEditError = false
+                    imageEditErrorReason = null
                 }
                 AttachmentsPreviewEvent.ToggleImageEditorDrawMode -> {
                     val pendingState = imageEditorState ?: return
@@ -462,6 +476,7 @@ class AttachmentsPreviewPresenter(
             canEditImage = canEditImage,
             isApplyingImageEdits = isApplyingImageEdits,
             displayImageEditError = displayImageEditError,
+            imageEditErrorReason = imageEditErrorReason,
             sendActionState = sendActionState.value,
             textEditorState = textEditorState,
             mediaOptimizationSelectorState = mediaOptimizationSelectorStates[currentIndex],
