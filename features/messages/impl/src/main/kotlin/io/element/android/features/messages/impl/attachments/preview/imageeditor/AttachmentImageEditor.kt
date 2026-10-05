@@ -10,7 +10,10 @@ package io.element.android.features.messages.impl.attachments.preview.imageedito
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
 import dev.zacsweers.metro.AppScope
@@ -28,6 +31,7 @@ import io.element.android.libraries.di.annotations.ApplicationContext
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val EDITED_MEDIA_DIR_NAME = "edited-media"
@@ -92,12 +96,14 @@ class DefaultAttachmentImageEditor(
                 normalizedBitmap.recycle()
             }
 
+            val transformedWidth = transformedBitmap.width
+            val transformedHeight = transformedBitmap.height
             val cropRect = edits.cropRect.toPixelRect(
-                imageWidth = transformedBitmap.width,
-                imageHeight = transformedBitmap.height,
+                imageWidth = transformedWidth,
+                imageHeight = transformedHeight,
             )
             val isCropUnchanged = cropRect.left == 0 && cropRect.top == 0 &&
-                cropRect.width() == transformedBitmap.width && cropRect.height() == transformedBitmap.height
+                cropRect.width() == transformedWidth && cropRect.height() == transformedHeight
             val croppedBitmap = if (isCropUnchanged) {
                 transformedBitmap
             } else {
@@ -113,14 +119,33 @@ class DefaultAttachmentImageEditor(
                 transformedBitmap.recycle()
             }
 
+            // Draw the freehand annotations on top of the rotated, flipped and cropped picture.
+            // Stroke points share the crop rect's frame of reference (normalized over the
+            // rotated/flipped image), so they map straight onto it without a second transform.
+            val finalBitmap = if (edits.strokes.isEmpty()) {
+                croppedBitmap
+            } else {
+                drawStrokes(
+                    croppedBitmap = croppedBitmap,
+                    strokes = edits.strokes,
+                    targetWidth = transformedWidth,
+                    targetHeight = transformedHeight,
+                    cropLeft = cropRect.left,
+                    cropTop = cropRect.top,
+                )
+            }
+            if (finalBitmap !== croppedBitmap) {
+                croppedBitmap.recycle()
+            }
+
             val editedMediaDir = File(context.cacheDir, EDITED_MEDIA_DIR_NAME).apply { mkdirs() }
             val outputFile = context.createTmpFile(baseDir = editedMediaDir, extension = compressFileExtension(exportedMimeType))
             outputFile.writeBitmap(
-                bitmap = croppedBitmap,
+                bitmap = finalBitmap,
                 format = compressFormat(exportedMimeType),
                 quality = 90,
             )
-            croppedBitmap.recycle()
+            finalBitmap.recycle()
 
             EditedLocalMedia(
                 localMedia = localMedia.copy(
@@ -146,11 +171,25 @@ private fun Bitmap.applyEdits(edits: AttachmentImageEdits): Bitmap {
     if (normalizedTurns == 0 && !edits.isFlippedHorizontally && !edits.isFlippedVertically) {
         return this
     }
-    val centerX = width / 2f
-    val centerY = height / 2f
-    val matrix = Matrix().apply {
-        val scaleX = if (edits.isFlippedHorizontally) -1f else 1f
-        val scaleY = if (edits.isFlippedVertically) -1f else 1f
+    val matrix = edits.rotationAndFlipMatrix(
+        centerX = width / 2f,
+        centerY = height / 2f,
+    )
+    return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
+}
+
+/**
+ * The matrix mapping the original bitmap onto the rotated/flipped one, reused to move the freehand
+ * annotations to the same place as the pixels they were drawn over.
+ */
+private fun AttachmentImageEdits.rotationAndFlipMatrix(
+    centerX: Float,
+    centerY: Float,
+): Matrix {
+    val normalizedTurns = (rotationQuarterTurns % 4 + 4) % 4
+    return Matrix().apply {
+        val scaleX = if (isFlippedHorizontally) -1f else 1f
+        val scaleY = if (isFlippedVertically) -1f else 1f
         if (scaleX < 0f || scaleY < 0f) {
             postScale(scaleX, scaleY, centerX, centerY)
         }
@@ -158,7 +197,54 @@ private fun Bitmap.applyEdits(edits: AttachmentImageEdits): Bitmap {
             postRotate(normalizedTurns * 90f, centerX, centerY)
         }
     }
-    return Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
+}
+
+/**
+ * Draws [strokes] onto a mutable copy of [croppedBitmap] and returns it.
+ *
+ * Stroke points are normalized `0f..1f` over the rotated/flipped image (the same frame of
+ * reference as `cropRect`), so they scale onto the rotated/flipped bitmap and then need only the
+ * crop origin subtracted to land exactly on the pixels they were drawn over.
+ *
+ * @param targetWidth width of the rotated/flipped bitmap the points are normalized against.
+ * @param targetHeight height of the rotated/flipped bitmap the points are normalized against.
+ */
+private fun drawStrokes(
+    croppedBitmap: Bitmap,
+    strokes: List<AnnotationStroke>,
+    targetWidth: Int,
+    targetHeight: Int,
+    cropLeft: Int,
+    cropTop: Int,
+): Bitmap {
+    val width = croppedBitmap.width
+    val height = croppedBitmap.height
+    val mutableBitmap = croppedBitmap.copy(Bitmap.Config.ARGB_8888, true) ?: return croppedBitmap
+    val canvas = Canvas(mutableBitmap)
+    val paint = Paint().apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        isAntiAlias = true
+    }
+
+    strokes.forEach { stroke ->
+        if (stroke.points.size < 2) return@forEach
+        paint.color = stroke.colorArgb
+        paint.strokeWidth = (stroke.widthFraction * min(width, height)).coerceAtLeast(1f)
+        val path = Path()
+        stroke.points.forEachIndexed { index, point ->
+            val x = point.x.coerceIn(0f, 1f) * targetWidth - cropLeft
+            val y = point.y.coerceIn(0f, 1f) * targetHeight - cropTop
+            if (index == 0) {
+                path.moveTo(x, y)
+            } else {
+                path.lineTo(x, y)
+            }
+        }
+        canvas.drawPath(path, paint)
+    }
+    return mutableBitmap
 }
 
 private data class PixelCropRect(

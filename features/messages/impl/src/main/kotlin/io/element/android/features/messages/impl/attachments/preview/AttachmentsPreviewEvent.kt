@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.attachments.preview
 
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AnnotationStroke
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.NormalizedCropRect
 
 sealed interface AttachmentsPreviewEvent {
@@ -24,4 +25,12 @@ sealed interface AttachmentsPreviewEvent {
     data class UpdateImageCropRect(val cropRect: NormalizedCropRect) : AttachmentsPreviewEvent
     data object ClearImageEditError : AttachmentsPreviewEvent
     data class SetCurrentCarouselIndex(val index: Int) : AttachmentsPreviewEvent
+
+    // Free-draw annotation
+    data object ToggleImageEditorDrawMode : AttachmentsPreviewEvent
+    data class AddImageStroke(val stroke: AnnotationStroke) : AttachmentsPreviewEvent
+    data class UpdateImageBrushColor(val colorArgb: Int) : AttachmentsPreviewEvent
+    data class UpdateImageBrushSize(val sizeFraction: Float) : AttachmentsPreviewEvent
+    data object UndoImageStroke : AttachmentsPreviewEvent
+    data object ClearImageStrokes : AttachmentsPreviewEvent
 }

@@ -10,19 +10,27 @@ package io.element.android.features.messages.impl.attachments.preview.imageedito
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,10 +39,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,6 +85,7 @@ import io.element.android.libraries.designsystem.theme.components.TextButton
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.designsystem.utils.CommonDrawables
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableList
 import kotlin.math.min
 
 private val minHandleTouchRadius = 16.dp
@@ -89,6 +102,12 @@ fun AttachmentImageEditorView(
     onFlipHorizontallyClick: () -> Unit,
     onFlipVerticallyClick: () -> Unit,
     onResetClick: () -> Unit,
+    onToggleDrawMode: () -> Unit = {},
+    onStrokeFinished: (AnnotationStroke) -> Unit = {},
+    onBrushColorChange: (Int) -> Unit = {},
+    onBrushSizeChange: (Float) -> Unit = {},
+    onUndoStroke: () -> Unit = {},
+    onClearStrokes: () -> Unit = {},
     onCancelClick: () -> Unit,
     onDoneClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -129,6 +148,18 @@ fun AttachmentImageEditorView(
                         text = stringResource(R.string.screen_image_edition_title),
                     )
                 },
+                actions = {
+                    TextButton(
+                        text = stringResource(
+                            if (state.isDrawMode) {
+                                R.string.screen_image_edition_crop
+                            } else {
+                                R.string.screen_image_edition_draw
+                            }
+                        ),
+                        onClick = onToggleDrawMode,
+                    )
+                },
             )
         }
     ) { paddingValues ->
@@ -145,9 +176,19 @@ fun AttachmentImageEditorView(
                 CropEditorCanvas(
                     state = state,
                     onCropRectChange = onCropRectChange,
+                    onStrokeFinished = onStrokeFinished,
                 )
             }
-            Row(
+            if (state.isDrawMode) {
+                DrawToolbar(
+                    state = state,
+                    onBrushColorChange = onBrushColorChange,
+                    onBrushSizeChange = onBrushSizeChange,
+                    onUndoStroke = onUndoStroke,
+                    onClearStrokes = onClearStrokes,
+                )
+            } else {
+                Row(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .widthIn(max = 360.dp)
@@ -221,6 +262,101 @@ fun AttachmentImageEditorView(
                     )
                 }
             }
+            }
+        }
+    }
+}
+
+/** Toolbar shown while the free-draw pen is active: colour, size, undo and clear. */
+@Composable
+private fun ColumnScope.DrawToolbar(
+    state: AttachmentImageEditorState,
+    onBrushColorChange: (Int) -> Unit,
+    onBrushSizeChange: (Float) -> Unit,
+    onUndoStroke: () -> Unit,
+    onClearStrokes: () -> Unit,
+) {
+    val hasStrokes = state.edits.strokes.isNotEmpty()
+    val selectedStateLabel = stringResource(R.string.screen_image_edition_a11y_brush_swatch_state_selected)
+    val notSelectedStateLabel = stringResource(R.string.screen_image_edition_a11y_brush_swatch_state_not_selected)
+    val iconColor = ElementTheme.colors.iconPrimary
+    val selectedColor = ElementTheme.colors.iconPrimary
+    val unselectedColor = ElementTheme.colors.borderInteractivePrimary
+    Column(
+        modifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .widthIn(max = 360.dp)
+            .navigationBarsPadding()
+            .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BrushDefaults.sizes.forEach { size ->
+                val label = stringResource(R.string.screen_image_edition_a11y_brush_size, (size * 1000).toInt().toString())
+                val isSelected = state.brushSizeFraction == size
+                IconButton(
+                    onClick = { onBrushSizeChange(size) },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = label
+                            stateDescription = if (isSelected) selectedStateLabel else notSelectedStateLabel
+                        }
+                ) {
+                    Canvas(modifier = Modifier.size(28.dp)) {
+                        drawCircle(
+                            color = iconColor,
+                            radius = (size * 1600f).coerceIn(3f, 13f),
+                        )
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BrushDefaults.colors.forEach { colorArgb ->
+                val label = stringResource(R.string.screen_image_edition_a11y_brush_color, "#%06X".format(colorArgb and 0xFFFFFF))
+                val isSelected = state.brushColorArgb == colorArgb
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clearAndSetSemantics {
+                            contentDescription = label
+                            stateDescription = if (isSelected) selectedStateLabel else notSelectedStateLabel
+                        }
+                        .clickable { onBrushColorChange(colorArgb) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(colorArgb))
+                            .border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) selectedColor else unselectedColor,
+                                shape = CircleShape,
+                            )
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                text = stringResource(R.string.screen_image_edition_a11y_undo_last_stroke),
+                enabled = hasStrokes,
+                onClick = onUndoStroke,
+            )
+            TextButton(
+                text = stringResource(R.string.screen_image_edition_a11y_clear_strokes),
+                destructive = true,
+                enabled = hasStrokes,
+                onClick = onClearStrokes,
+            )
         }
     }
 }
@@ -229,6 +365,7 @@ fun AttachmentImageEditorView(
 private fun BoxScope.CropEditorCanvas(
     state: AttachmentImageEditorState,
     onCropRectChange: (NormalizedCropRect) -> Unit,
+    onStrokeFinished: (AnnotationStroke) -> Unit,
 ) {
     var imageSize by remember(state.localMedia.uri) { mutableStateOf(IntSize.Zero) }
     val rotationQuarterTurns = state.edits.normalizedRotationQuarterTurns
@@ -331,52 +468,164 @@ private fun BoxScope.CropEditorCanvas(
         var dragTarget by remember { mutableStateOf<CropDragTarget?>(null) }
         val latestCropRect by rememberUpdatedState(state.edits.cropRect)
         val drawGuidelines = dragTarget == CropDragTarget.Move || state.previewDebug
+        val isDrawMode = state.isDrawMode
+        val latestBrushColorArgb by rememberUpdatedState(state.brushColorArgb)
+        val latestBrushSizeFraction by rememberUpdatedState(state.brushSizeFraction)
+        // The in-progress stroke is only used to render the line under the finger; the committed
+        // version is appended to the state when the gesture ends.
+        var inProgressStroke by remember { mutableStateOf<AnnotationStroke?>(null) }
+        val latestOnStrokeFinished by rememberUpdatedState(onStrokeFinished)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            dragTarget = detectDragTarget(
-                                touchPoint = offset,
-                                imageOffset = imageRect.topLeft,
-                                cropRect = latestCropRect,
-                                canvasSize = Size(imageRect.width, imageRect.height),
-                                handleTouchRadius = touchRadiusPx,
+                .pointerInput(isDrawMode) {
+                    if (isDrawMode) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            val boundsWidth = imageRect.width.takeIf { it > 0f } ?: size.width.toFloat()
+                            val boundsHeight = imageRect.height.takeIf { it > 0f } ?: size.height.toFloat()
+                            val originX = imageRect.left
+                            val originY = imageRect.top
+                            val points = mutableListOf(
+                                Offset(
+                                    ((down.position.x - originX) / boundsWidth).coerceIn(0f, 1f),
+                                    ((down.position.y - originY) / boundsHeight).coerceIn(0f, 1f),
+                                )
                             )
-                        },
-                        onDragCancel = {
-                            dragTarget = null
-                        },
-                        onDragEnd = {
-                            dragTarget = null
-                        },
-                    ) { change, dragAmount ->
-                        val activeTarget = dragTarget ?: return@detectDragGestures
-                        change.consume()
-                        val gestureAreaWidth = imageRect.width.takeIf { it > 0f } ?: size.width.toFloat()
-                        val gestureAreaHeight = imageRect.height.takeIf { it > 0f } ?: size.height.toFloat()
-                        onCropRectChange(
-                            latestCropRect.applyChange(
-                                dragTarget = activeTarget,
-                                deltaX = dragAmount.x / gestureAreaWidth,
-                                deltaY = dragAmount.y / gestureAreaHeight,
+                            var active = AnnotationStroke(
+                                points = points.toImmutableList(),
+                                widthFraction = latestBrushSizeFraction,
+                                colorArgb = latestBrushColorArgb,
                             )
-                        )
+                            inProgressStroke = active
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                if (event.changes.none { it.pressed }) break
+                                event.changes.forEach { change ->
+                                    if (change.pressed) {
+                                        change.consume()
+                                        points.add(
+                                            Offset(
+                                                ((change.position.x - originX) / boundsWidth).coerceIn(0f, 1f),
+                                                ((change.position.y - originY) / boundsHeight).coerceIn(0f, 1f),
+                                            )
+                                        )
+                                    }
+                                }
+                                active = active.copy(points = points.toImmutableList())
+                                inProgressStroke = active
+                            }
+                            inProgressStroke = null
+                            if (points.size >= 2) {
+                                latestOnStrokeFinished(active)
+                            }
+                        }
+                    } else {
+                        detectDragGestures(
+                            onDragStart = { offset ->
+                                dragTarget = detectDragTarget(
+                                    touchPoint = offset,
+                                    imageOffset = imageRect.topLeft,
+                                    cropRect = latestCropRect,
+                                    canvasSize = Size(imageRect.width, imageRect.height),
+                                    handleTouchRadius = touchRadiusPx,
+                                )
+                            },
+                            onDragCancel = {
+                                dragTarget = null
+                            },
+                            onDragEnd = {
+                                dragTarget = null
+                            },
+                        ) { change, dragAmount ->
+                            val activeTarget = dragTarget ?: return@detectDragGestures
+                            change.consume()
+                            val gestureAreaWidth = imageRect.width.takeIf { it > 0f } ?: size.width.toFloat()
+                            val gestureAreaHeight = imageRect.height.takeIf { it > 0f } ?: size.height.toFloat()
+                            onCropRectChange(
+                                latestCropRect.applyChange(
+                                    dragTarget = activeTarget,
+                                    deltaX = dragAmount.x / gestureAreaWidth,
+                                    deltaY = dragAmount.y / gestureAreaHeight,
+                                )
+                            )
+                        }
                     }
                 },
             contentAlignment = Alignment.Center,
         ) {
-            CropOverlay(
+            // Strokes are drawn in both modes: the marks must stay visible when the user leaves
+            // draw mode to crop or save, otherwise the annotations appear to vanish.
+            StrokesOverlay(
                 imageSize = DpSize(displayedWidthDp, displayedHeightDp),
-                cropRect = state.edits.cropRect,
-                drawGuidelines = drawGuidelines,
-                previewDebug = state.previewDebug,
-                touchRadiusPx = touchRadiusPx,
-                dragTarget = dragTarget,
+                strokes = state.edits.strokes,
+                inProgressStroke = inProgressStroke,
             )
+            if (!state.isDrawMode) {
+                CropOverlay(
+                    imageSize = DpSize(displayedWidthDp, displayedHeightDp),
+                    cropRect = state.edits.cropRect,
+                    drawGuidelines = drawGuidelines,
+                    previewDebug = state.previewDebug,
+                    touchRadiusPx = touchRadiusPx,
+                    dragTarget = dragTarget,
+                )
+            }
         }
     }
+}
+
+/**
+ * Renders the free-draw strokes on a canvas sized and aligned exactly like the crop overlay, so
+ * the marks line up with the picture while drawing and after the export.
+ */
+@Composable
+private fun StrokesOverlay(
+    imageSize: DpSize,
+    strokes: List<AnnotationStroke>,
+    inProgressStroke: AnnotationStroke?,
+) {
+    Canvas(
+        modifier = Modifier.size(imageSize.width, imageSize.height)
+    ) {
+        strokes.forEach { stroke ->
+            drawAnnotationStroke(stroke, size.width, size.height)
+        }
+        inProgressStroke?.let { stroke ->
+            drawAnnotationStroke(stroke, size.width, size.height)
+        }
+    }
+}
+
+private fun DrawScope.drawAnnotationStroke(
+    stroke: AnnotationStroke,
+    canvasWidth: Float,
+    canvasHeight: Float,
+) {
+    if (stroke.points.isEmpty()) return
+    val strokeWidth = stroke.widthFraction * min(canvasWidth, canvasHeight)
+    val path = Path()
+    stroke.points.forEachIndexed { index, point ->
+        val x = point.x * canvasWidth
+        val y = point.y * canvasHeight
+        if (index == 0) {
+            path.moveTo(x, y)
+        } else {
+            path.lineTo(x, y)
+        }
+    }
+    drawPath(
+        path = path,
+        // No alpha override: an in-progress stroke and a committed one must look identical,
+        // otherwise the mark appears to change/disappear the moment the finger lifts.
+        color = Color(stroke.colorArgb),
+        style = Stroke(
+            width = strokeWidth,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        ),
+    )
 }
 
 @Composable

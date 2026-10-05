@@ -7,7 +7,10 @@
 
 package io.element.android.features.messages.impl.attachments.preview.imageeditor
 
+import androidx.compose.ui.geometry.Offset
 import com.google.common.truth.Truth.assertThat
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 
 class AttachmentImageEditsTest {
@@ -75,4 +78,81 @@ class AttachmentImageEditsTest {
         assertThat(edits.isFlippedVertically).isFalse()
         assertThat(edits.hasChanges).isFalse()
     }
+
+    @Test
+    fun `a stroke alone counts as a change`() {
+        val edits = AttachmentImageEdits().addStroke(aStroke())
+        assertThat(edits.strokes).hasSize(1)
+        assertThat(edits.hasChanges).isTrue()
+    }
+
+    @Test
+    fun `clear strokes returns to no changes when nothing else was edited`() {
+        val edits = AttachmentImageEdits()
+            .addStroke(aStroke())
+            .addStroke(aStroke())
+            .clearStrokes()
+        assertThat(edits.strokes).isEmpty()
+        assertThat(edits.hasChanges).isFalse()
+    }
+
+    @Test
+    fun `undo removes only the most recent stroke`() {
+        val first = aStroke(colorArgb = 0xFFFFFFFF.toInt())
+        val second = aStroke(colorArgb = 0xFF000000.toInt())
+        val edits = AttachmentImageEdits().addStroke(first).addStroke(second)
+        assertThat(edits.strokes).hasSize(2)
+        val undone = edits.undoLastStroke()
+        assertThat(undone.strokes).hasSize(1)
+        assertThat(undone.strokes.first().colorArgb).isEqualTo(0xFFFFFFFF.toInt())
+        // Undoing an empty list must be harmless, not throw.
+        assertThat(AttachmentImageEdits().undoLastStroke().strokes).isEmpty()
+    }
+
+    @Test
+    fun `rotate anti clockwise maps the strokes along with the crop`() {
+        val edits = AttachmentImageEdits().addStroke(
+            aStroke(points = persistentListOf(Offset(0.2f, 0.3f)))
+        )
+        val rotated = edits.rotateAntiClockwise()
+        val moved = rotated.strokes.single().points.single()
+        assertThat(moved.x).isWithin(0.0001f).of(0.3f)
+        assertThat(moved.y).isWithin(0.0001f).of(0.8f)
+    }
+
+    @Test
+    fun `flips map the strokes along with the crop`() {
+        val edits = AttachmentImageEdits().addStroke(
+            aStroke(points = persistentListOf(Offset(0.2f, 0.3f)))
+        )
+        val flippedHorizontally = edits.flipHorizontally().strokes.single().points.single()
+        assertThat(flippedHorizontally.x).isWithin(0.0001f).of(0.8f)
+        assertThat(flippedHorizontally.y).isWithin(0.0001f).of(0.3f)
+        val flippedVertically = edits.flipVertically().strokes.single().points.single()
+        assertThat(flippedVertically.x).isWithin(0.0001f).of(0.2f)
+        assertThat(flippedVertically.y).isWithin(0.0001f).of(0.7f)
+    }
+
+    @Test
+    fun `rotate maps strokes and crop by the same amount`() {
+        // A stroke sitting exactly on the crop rect's top-left corner must land on the SAME
+        // physical corner after the rotation — which is the new rect's bottom-left, because an
+        // anticlockwise turn moves top-left -> bottom-left.
+        val edits = AttachmentImageEdits(
+            cropRect = NormalizedCropRect(left = 0.2f, top = 0.3f, right = 0.8f, bottom = 0.9f),
+        ).addStroke(aStroke(points = persistentListOf(Offset(0.2f, 0.3f))))
+        val rotated = edits.rotateAntiClockwise()
+        val stroke = rotated.strokes.single().points.single()
+        assertThat(stroke.x).isWithin(0.0001f).of(rotated.cropRect.left)
+        assertThat(stroke.y).isWithin(0.0001f).of(rotated.cropRect.bottom)
+    }
+
+    private fun aStroke(
+        points: ImmutableList<Offset> = persistentListOf(Offset(0.1f, 0.1f), Offset(0.5f, 0.5f)),
+        colorArgb: Int = BrushDefaults.defaultColorArgb,
+    ) = AnnotationStroke(
+        points = points,
+        widthFraction = BrushDefaults.defaultSizeFraction,
+        colorArgb = colorArgb,
+    )
 }

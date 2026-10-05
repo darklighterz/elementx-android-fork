@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 Element Creations Ltd.
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+
+<resources>
+    <string name="screen_image_edition_draw">Draw</string>
+    <string name="screen_image_edition_crop">Crop</string>
+    <string name="screen_image_edition_a11y_undo_last_stroke">Undo last stroke</string>
+    <string name="screen_image_edition_a11y_clear_strokes">Clear all drawings</string>
+    <string name="screen_image_edition_a11y_brush_color">Colour %1$s</string>
+    <string name="screen_image_edition_a11y_brush_size">Brush size %1$s</string>
+    <string name="screen_image_edition_a11y_brush_swatch_state_selected">Selected</string>
+    <string name="screen_image_edition_a11y_brush_swatch_state_not_selected">Not selected</string>
+</resources>

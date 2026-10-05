@@ -24,6 +24,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.messages.impl.attachments.Attachment
+import io.element.android.features.messages.impl.attachments.preview.imageeditor.AnnotationStroke
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditor
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEditorState
 import io.element.android.features.messages.impl.attachments.preview.imageeditor.AttachmentImageEdits
@@ -354,7 +355,8 @@ class AttachmentsPreviewPresenter(
                 }
                 AttachmentsPreviewEvent.ResetImageEdits -> {
                     imageEditorState = imageEditorState?.copy(
-                        edits = AttachmentImageEdits()
+                        edits = AttachmentImageEdits(),
+                        isDrawMode = false,
                     )
                 }
                 AttachmentsPreviewEvent.ApplyImageEdits -> {
@@ -406,6 +408,30 @@ class AttachmentsPreviewPresenter(
                 }
                 AttachmentsPreviewEvent.ClearImageEditError -> {
                     displayImageEditError = false
+                }
+                AttachmentsPreviewEvent.ToggleImageEditorDrawMode -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(isDrawMode = !pendingState.isDrawMode)
+                }
+                is AttachmentsPreviewEvent.AddImageStroke -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(edits = pendingState.edits.addStroke(event.stroke))
+                }
+                is AttachmentsPreviewEvent.UpdateImageBrushColor -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(brushColorArgb = event.colorArgb)
+                }
+                is AttachmentsPreviewEvent.UpdateImageBrushSize -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(brushSizeFraction = event.sizeFraction)
+                }
+                AttachmentsPreviewEvent.UndoImageStroke -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(edits = pendingState.edits.undoLastStroke())
+                }
+                AttachmentsPreviewEvent.ClearImageStrokes -> {
+                    val pendingState = imageEditorState ?: return
+                    imageEditorState = pendingState.copy(edits = pendingState.edits.clearStrokes())
                 }
                 is AttachmentsPreviewEvent.SetCurrentCarouselIndex -> {
                     currentIndex = event.index

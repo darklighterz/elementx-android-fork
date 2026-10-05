@@ -7,10 +7,12 @@
 
 package io.element.android.features.messages.impl.attachments.preview.imageeditor
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.core.net.toUri
 import io.element.android.libraries.mediaviewer.api.anImageMediaInfo
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
+import kotlinx.collections.immutable.toImmutableList
 
 open class AttachmentImageEditorStatePreviewParam : PreviewParameterProvider<AttachmentImageEditorState> {
     private val caterpillarCrop = NormalizedCropRect(
@@ -85,6 +87,29 @@ open class AttachmentImageEditorStatePreviewParam : PreviewParameterProvider<Att
                     cropRect = caterpillarCrop,
                 ).flipVertically(),
             ),
+            // Free-draw annotation mode with some strokes already drawn
+            anAttachmentImageEditorState(
+                edits = AttachmentImageEdits(
+                    strokes = listOf(
+                        aSampleStroke(
+                            points = listOf(Offset(0.2f, 0.3f), Offset(0.4f, 0.5f), Offset(0.6f, 0.4f)),
+                            colorArgb = 0xFFE53935.toInt(),
+                        ),
+                        aSampleStroke(
+                            points = listOf(Offset(0.6f, 0.4f), Offset(0.75f, 0.65f)),
+                            widthFraction = 0.02f,
+                            colorArgb = 0xFF1E88E5.toInt(),
+                        ),
+                    ).toImmutableList(),
+                ),
+                isDrawMode = true,
+            ),
+            // Draw mode with nothing drawn yet, so the disabled Undo/Clear states are covered
+            anAttachmentImageEditorState(
+                isDrawMode = true,
+                brushColorArgb = 0xFF43A047.toInt(),
+                brushSizeFraction = 0.02f,
+            ),
         )
 }
 
@@ -94,9 +119,25 @@ internal fun anAttachmentImageEditorState(
         info = anImageMediaInfo(),
     ),
     edits: AttachmentImageEdits = AttachmentImageEdits(),
+    isDrawMode: Boolean = false,
+    brushColorArgb: Int = BrushDefaults.defaultColorArgb,
+    brushSizeFraction: Float = BrushDefaults.defaultSizeFraction,
     previewDebug: Boolean = false,
 ) = AttachmentImageEditorState(
     localMedia = localMedia,
     edits = edits,
+    isDrawMode = isDrawMode,
+    brushColorArgb = brushColorArgb,
+    brushSizeFraction = brushSizeFraction,
     previewDebug = previewDebug,
+)
+
+internal fun aSampleStroke(
+    points: List<Offset> = listOf(Offset(0.2f, 0.3f), Offset(0.4f, 0.5f), Offset(0.6f, 0.4f)),
+    widthFraction: Float = BrushDefaults.defaultSizeFraction,
+    colorArgb: Int = BrushDefaults.defaultColorArgb,
+) = AnnotationStroke(
+    points = points.toImmutableList(),
+    widthFraction = widthFraction,
+    colorArgb = colorArgb,
 )

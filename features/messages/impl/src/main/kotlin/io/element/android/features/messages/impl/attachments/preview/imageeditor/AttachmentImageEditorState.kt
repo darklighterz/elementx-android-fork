@@ -9,7 +9,11 @@ package io.element.android.features.messages.impl.attachments.preview.imageedito
 
 import androidx.annotation.FloatRange
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Offset
 import io.element.android.libraries.mediaviewer.api.local.LocalMedia
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 private const val DEFAULT_CROP_MARGIN = 0f
 private const val MIN_CROP_SIZE = 0.1f
@@ -18,6 +22,10 @@ private const val MIN_CROP_SIZE = 0.1f
 data class AttachmentImageEditorState(
     val localMedia: LocalMedia,
     val edits: AttachmentImageEdits,
+    // Whether the free-draw pen is active instead of the crop tool
+    val isDrawMode: Boolean = false,
+    val brushColorArgb: Int = BrushDefaults.defaultColorArgb,
+    val brushSizeFraction: Float = BrushDefaults.defaultSizeFraction,
     // For preview only
     val previewDebug: Boolean,
 )
@@ -28,6 +36,8 @@ data class AttachmentImageEdits(
     val rotationQuarterTurns: Int = 0,
     val isFlippedHorizontally: Boolean = false,
     val isFlippedVertically: Boolean = false,
+    /** Free-draw annotations, applied in order, on top of the rotated/flipped image. */
+    val strokes: ImmutableList<AnnotationStroke> = persistentListOf(),
 ) {
     val normalizedRotationQuarterTurns: Int
         get() = rotationQuarterTurns % 4
@@ -39,13 +49,22 @@ data class AttachmentImageEdits(
         get() = cropRect != NormalizedCropRect.default() ||
             normalizedRotationQuarterTurns != 0 ||
             isFlippedHorizontally ||
-            isFlippedVertically
+            isFlippedVertically ||
+            strokes.isNotEmpty()
+
+    fun addStroke(stroke: AnnotationStroke) = copy(strokes = (strokes + stroke).toImmutableList())
+
+    fun undoLastStroke() = if (strokes.isEmpty()) this else copy(strokes = strokes.dropLast(1).toImmutableList())
+
+    fun clearStrokes() = if (strokes.isEmpty()) this else copy(strokes = persistentListOf())
 
     fun rotateAntiClockwise(): AttachmentImageEdits {
         return copy(
             rotationQuarterTurns = (normalizedRotationQuarterTurns + 3) % 4,
             // Also update the crop rect to keep the same selected area
-            cropRect = cropRect.rotateAntiClockwise()
+            cropRect = cropRect.rotateAntiClockwise(),
+            // Keep the drawn marks pinned to the picture they were drawn on
+            strokes = strokes.map { it.transformed(rotateAntiClockwise = true) }.toImmutableList(),
         )
     }
 
@@ -54,6 +73,7 @@ data class AttachmentImageEdits(
             isFlippedHorizontally = !isFlippedHorizontally,
             // Also update the crop rect to keep the same selected area
             cropRect = cropRect.flipHorizontally(),
+            strokes = strokes.map { it.transformed(flipHorizontally = true) }.toImmutableList(),
         )
     }
 
@@ -62,6 +82,7 @@ data class AttachmentImageEdits(
             isFlippedVertically = !isFlippedVertically,
             // Also update the crop rect to keep the same selected area
             cropRect = cropRect.flipVertically(),
+            strokes = strokes.map { it.transformed(flipVertically = true) }.toImmutableList(),
         )
     }
 }
