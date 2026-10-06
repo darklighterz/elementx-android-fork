@@ -27,6 +27,7 @@ class DefaultFocusedTimelineMediaGalleryDataSourceFactory(
     private val room: JoinedRoom,
     private val timelineMediaItemsFactory: TimelineMediaItemsFactory,
     private val mediaItemsPostProcessor: MediaItemsPostProcessor,
+    private val linksFactory: LinkMediaItemFactory,
 ) : FocusedTimelineMediaGalleryDataSourceFactory {
     override fun createFor(
         eventId: EventId,
@@ -43,6 +44,7 @@ class DefaultFocusedTimelineMediaGalleryDataSourceFactory(
             ),
             timelineMediaItemsFactory = timelineMediaItemsFactory,
             mediaItemsPostProcessor = mediaItemsPostProcessor,
+            linksFactory = linksFactory,
         )
     }
 }

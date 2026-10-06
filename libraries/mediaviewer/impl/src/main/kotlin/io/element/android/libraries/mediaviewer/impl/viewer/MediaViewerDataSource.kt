@@ -165,7 +165,8 @@ class MediaViewerDataSource(
         pagerKeysHandler.accept(groupedItemsNoDateSeparator)
         groupedItemsNoDateSeparator.forEach { mediaItem ->
             when (mediaItem) {
-                is MediaItem.DateSeparator -> Unit
+                is MediaItem.DateSeparator,
+                is MediaItem.Link -> Unit
                 is MediaItem.Event -> {
                     val sourceUrl = mediaItem.mediaSource().safeUrl
                     val localMedia = localMediaStates.getOrPut(sourceUrl) {

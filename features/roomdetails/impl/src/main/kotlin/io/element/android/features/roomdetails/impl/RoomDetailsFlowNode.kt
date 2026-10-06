@@ -369,6 +369,7 @@ class RoomDetailsFlowNode(
                     override fun forward(eventId: EventId, fromPinnedEvents: Boolean) {
                         callback.startForwardEventFlow(eventId, fromPinnedEvents)
                     }
+
                 }
                 mediaGalleryEntryPoint.createNode(
                     parentNode = this,

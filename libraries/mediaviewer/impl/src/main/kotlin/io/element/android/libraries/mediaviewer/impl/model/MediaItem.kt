@@ -10,6 +10,7 @@ package io.element.android.libraries.mediaviewer.impl.model
 
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.UniqueId
+import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.media.MediaSource
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.ui.media.MediaRequestData
@@ -82,6 +83,20 @@ sealed interface MediaItem {
         val mediaSource: MediaSource,
         override val validationState: ContentValidationState,
     ) : Event
+
+    /**
+     * A link sent in a text (or notice) message. Unlike the other items this holds no media,
+     * it only carries the URL and the message metadata needed to render a row.
+     */
+    data class Link(
+        val id: UniqueId,
+        val url: String,
+        val eventId: EventId?,
+        val senderId: UserId?,
+        val senderName: String,
+        val dateSent: String,
+        val dateSentFull: String,
+    ) : MediaItem
 }
 
 fun MediaItem.id(): UniqueId {
@@ -93,6 +108,15 @@ fun MediaItem.id(): UniqueId {
         is MediaItem.File -> id
         is MediaItem.Audio -> id
         is MediaItem.Voice -> id
+        is MediaItem.Link -> id
+    }
+}
+
+fun MediaItem.eventIdOrNull(): EventId? {
+    return when (this) {
+        is MediaItem.Link -> eventId
+        is MediaItem.Event -> eventId()
+        else -> null
     }
 }
 

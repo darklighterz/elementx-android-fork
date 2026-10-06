@@ -16,6 +16,7 @@ import io.element.android.libraries.mediaviewer.impl.model.aMediaItemAudio
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemDateSeparator
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemFile
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemImage
+import io.element.android.libraries.mediaviewer.impl.model.aMediaItemLink
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemLoadingIndicator
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemVideo
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemVoice
@@ -41,6 +42,9 @@ class MediaItemsPostProcessorTest {
     private val date1 = aMediaItemDateSeparator(id = UniqueId("1"))
     private val date2 = aMediaItemDateSeparator(id = UniqueId("2"))
     private val date3 = aMediaItemDateSeparator(id = UniqueId("3"))
+    private val link1 = aMediaItemLink(id = UniqueId("1"), url = "https://a.example")
+    private val link2 = aMediaItemLink(id = UniqueId("2"), url = "https://b.example")
+    private val link3 = aMediaItemLink(id = UniqueId("3"), url = "https://c.example")
     private val loading1 = aMediaItemLoadingIndicator(id = UniqueId("1"))
 
     @Test
@@ -129,7 +133,7 @@ class MediaItemsPostProcessorTest {
     }
 
     @Test
-    fun `process will add the loading indicator to both list`() {
+    fun `process will add the loading indicator to both media lists only`() {
         test(
             mediaItems = listOf(
                 loading1,
@@ -148,6 +152,7 @@ class MediaItemsPostProcessorTest {
         test(
             mediaItems = listOf(
                 file3,
+                link3,
                 date3,
                 video3,
                 video2,
@@ -159,6 +164,8 @@ class MediaItemsPostProcessorTest {
                 audio2,
                 audio1,
                 file1,
+                link2,
+                link1,
                 image1,
                 video1,
                 date1,
@@ -186,6 +193,13 @@ class MediaItemsPostProcessorTest {
                 file1,
                 loading1,
             ),
+            expectedLinkItems = listOf(
+                date3,
+                link3,
+                date1,
+                link2,
+                link1,
+            ),
         )
     }
 
@@ -193,6 +207,7 @@ class MediaItemsPostProcessorTest {
         mediaItems: List<MediaItem>,
         expectedImageAndVideoItems: List<MediaItem>,
         expectedFileItems: List<MediaItem>,
+        expectedLinkItems: List<MediaItem> = emptyList(),
     ) {
         val sut = MediaItemsPostProcessor()
         val result = sut.process(mediaItems.toImmutableList())
@@ -200,11 +215,13 @@ class MediaItemsPostProcessorTest {
         // Compare the lists to have better failure info
         assertThat(result.imageAndVideoItems.toList()).isEqualTo(expectedImageAndVideoItems)
         assertThat(result.fileItems.toList()).isEqualTo(expectedFileItems)
+        assertThat(result.linkItems.toList()).isEqualTo(expectedLinkItems)
 
         assertThat(result).isEqualTo(
             GroupedMediaItems(
                 imageAndVideoItems = expectedImageAndVideoItems.toImmutableList(),
                 fileItems = expectedFileItems.toImmutableList(),
+                linkItems = expectedLinkItems.toImmutableList(),
             )
         )
     }

@@ -22,6 +22,7 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.features.contentscanner.api.ContentScannerService
 import io.element.android.libraries.androidutils.R
+import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.extensions.mapCatchingExceptions
@@ -29,6 +30,8 @@ import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatch
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.designsystem.utils.snackbar.collectSnackbarMessageAsState
 import io.element.android.libraries.matrix.api.core.EventId
+import io.element.android.libraries.matrix.api.core.UniqueId
+import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.media.MatrixMediaLoader
 import io.element.android.libraries.matrix.api.room.BaseRoom
 import io.element.android.libraries.matrix.api.room.powerlevels.permissionsAsState
@@ -44,8 +47,10 @@ import io.element.android.libraries.mediaviewer.impl.model.eventId
 import io.element.android.libraries.mediaviewer.impl.model.mediaInfo
 import io.element.android.libraries.mediaviewer.impl.model.mediaPermissions
 import io.element.android.libraries.mediaviewer.impl.model.mediaSource
+import io.element.android.libraries.mediaviewer.impl.model.id
 import io.element.android.libraries.mediaviewer.impl.model.thumbnailSource
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -61,6 +66,7 @@ class MediaGalleryPresenter(
     private val localMediaActions: LocalMediaActions,
     private val snackbarDispatcher: SnackbarDispatcher,
     private val contentScannerService: ContentScannerService,
+    private val clipboardHelper: ClipboardHelper,
 ) : Presenter<MediaGalleryState> {
     @AssistedFactory
     interface Factory {
@@ -97,6 +103,17 @@ class MediaGalleryPresenter(
             mediaGalleryDataSource.start(this)
         }
 
+        val linkItems by mediaGalleryDataSource.linkItemsFlow.collectAsState()
+        val isLoadingLinks by mediaGalleryDataSource.isLoadingLinksFlow.collectAsState()
+
+        // The links timeline is only opened when the Links tab is first shown, so that the Images and
+        // Files tabs keep their current cost.
+        LaunchedEffect(mode, linkItems) {
+            if (mode == MediaGalleryMode.Links && linkItems.isEmpty()) {
+                mediaGalleryDataSource.loadMoreLinks(this)
+            }
+        }
+
         val permissions by room.permissionsAsState(MediaPermissions.DEFAULT) { perms ->
             perms.mediaPermissions()
         }
@@ -111,7 +128,11 @@ class MediaGalleryPresenter(
                 }
                 is MediaGalleryEvent.LoadMore -> coroutineScope.launch {
                     if (mediaGalleryDataSource.isReady) {
-                        mediaGalleryDataSource.loadMore(event.direction)
+                        if (mode == MediaGalleryMode.Links) {
+                            mediaGalleryDataSource.loadMoreLinks(this)
+                        } else {
+                            mediaGalleryDataSource.loadMore(event.direction)
+                        }
                     }
                 }
                 is MediaGalleryEvent.Delete -> coroutineScope.launch {
@@ -172,6 +193,12 @@ class MediaGalleryPresenter(
                 MediaGalleryEvent.CloseBottomSheet -> {
                     mediaBottomSheetState = MediaBottomSheetState.Hidden
                 }
+
+                is MediaGalleryEvent.CopyLink -> {
+                    clipboardHelper.copyPlainText(event.url) {
+                        snackbarDispatcher.post(SnackbarMessage(CommonStrings.common_link_copied_to_clipboard))
+                    }
+                }
             }
         }
 
@@ -179,6 +206,17 @@ class MediaGalleryPresenter(
             roomName = roomInfo.name.orEmpty(),
             mode = mode,
             groupedMediaItems = groupedMediaItems,
+            linkItems = if (!isLoadingLinks && linkItems.isNotEmpty()) {
+                // Trailing indicator: when it scrolls into view the page requests more links.
+                (linkItems + MediaItem.LoadingIndicator(
+                    id = UniqueId("loading_more_links"),
+                    direction = Timeline.PaginationDirection.BACKWARDS,
+                    timestamp = 0L,
+                )).toImmutableList()
+            } else {
+                linkItems.toImmutableList()
+            },
+            isLoadingLinks = isLoadingLinks,
             mediaBottomSheetState = mediaBottomSheetState,
             snackbarMessage = snackbarMessage,
             eventSink = ::handleEvent,

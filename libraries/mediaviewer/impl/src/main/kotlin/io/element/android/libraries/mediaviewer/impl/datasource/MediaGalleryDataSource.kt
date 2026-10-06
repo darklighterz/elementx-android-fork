@@ -13,14 +13,21 @@ import dev.zacsweers.metro.SingleIn
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.core.EventId
-import io.element.android.libraries.matrix.api.room.BaseRoom
+import io.element.android.libraries.matrix.api.room.CreateTimelineParams
+import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.matrix.api.timeline.item.event.toEventOrTransactionId
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
+import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -38,17 +45,38 @@ interface MediaGalleryDataSource {
     fun getLastData(): AsyncData<GroupedMediaItems>
     suspend fun loadMore(direction: Timeline.PaginationDirection)
     suspend fun deleteItem(eventId: EventId)
+
+    /**
+     * Links are not part of the media timeline, so the gallery opens a second timeline for them the
+     * first time the Links tab is shown. Callers must collect [linkItemsFlow].
+     */
+    fun loadMoreLinks(coroutineScope: CoroutineScope)
+    val linkItemsFlow: StateFlow<List<MediaItem>>
+    val isLoadingLinksFlow: StateFlow<Boolean>
 }
 
 @SingleIn(RoomScope::class)
 @ContributesBinding(RoomScope::class)
 class TimelineMediaGalleryDataSource(
-    private val room: BaseRoom,
+    private val room: JoinedRoom,
     private val mediaTimeline: MediaTimeline,
     private val timelineMediaItemsFactory: TimelineMediaItemsFactory,
     private val mediaItemsPostProcessor: MediaItemsPostProcessor,
+    private val linksFactory: LinkMediaItemFactory,
 ) : MediaGalleryDataSource {
     private var timeline: Timeline? = null
+
+    // Links live in text messages, which the media timeline filters out, so they come from a second,
+    // dedicated timeline, created the first time the Links tab is shown and reused afterwards.
+    // It deliberately does not share [timelineMediaItemsFactory] with the media timeline: that
+    // factory holds a single items flow, so feeding it the links timeline would wipe the Images and
+    // Files tabs. Links are mapped locally instead.
+    private var linksTimeline: Timeline? = null
+    private val _linkItems = MutableStateFlow<List<MediaItem>>(emptyList())
+    override val linkItemsFlow: StateFlow<List<MediaItem>> = _linkItems.asStateFlow()
+    private val _isLoadingLinks = MutableStateFlow(false)
+    override val isLoadingLinksFlow: StateFlow<Boolean> = _isLoadingLinks.asStateFlow()
+    private var linksJob: Job? = null
 
     private val groupedMediaItemsFlow = MutableSharedFlow<AsyncData<GroupedMediaItems>>(replay = 1, extraBufferCapacity = 10)
 
@@ -116,6 +144,44 @@ class TimelineMediaGalleryDataSource(
 
     override suspend fun loadMore(direction: Timeline.PaginationDirection) {
         timeline?.paginate(direction) ?: Timber.w("Timeline is not ready yet, cannot load more media items for room ${room.roomId}")
+    }
+
+    override fun loadMoreLinks(coroutineScope: CoroutineScope) {
+        val existing = linksTimeline
+        if (existing != null) {
+            coroutineScope.launch {
+                existing.paginate(Timeline.PaginationDirection.BACKWARDS)
+            }
+            return
+        }
+        if (linksJob != null) {
+            return
+        }
+        _isLoadingLinks.value = true
+        linksJob = coroutineScope.launch {
+            room.createTimeline(CreateTimelineParams.LinkableMessages)
+                .fold(
+                    onSuccess = { newTimeline ->
+                        linksTimeline = newTimeline
+                        // The timeline opens at the live edge; pull history in so older links show up.
+                        newTimeline.paginate(Timeline.PaginationDirection.BACKWARDS)
+                        newTimeline.timelineItems
+                            .map { timelineItems -> timelineItems.flatMap { linksFactory.create(it) } }
+                            .distinctUntilChanged()
+                            .onEach { items ->
+                                _linkItems.value = items
+                                _isLoadingLinks.value = false
+                            }
+                            .collect { items -> _linkItems.value = items }
+                    },
+                    onFailure = { error ->
+                        Timber.e(error, "Failed to get links timeline for room ${room.roomId}")
+                        _linkItems.value = emptyList()
+                        _isLoadingLinks.value = false
+                        linksJob = null
+                    },
+                )
+        }
     }
 
     override suspend fun deleteItem(eventId: EventId) {

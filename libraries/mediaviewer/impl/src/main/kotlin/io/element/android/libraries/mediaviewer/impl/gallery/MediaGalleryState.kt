@@ -13,11 +13,15 @@ import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.mediaviewer.impl.R
 import io.element.android.libraries.mediaviewer.impl.details.MediaBottomSheetState
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
+import io.element.android.libraries.mediaviewer.impl.model.MediaItem
+import kotlinx.collections.immutable.ImmutableList
 
 data class MediaGalleryState(
     val roomName: String,
     val mode: MediaGalleryMode,
     val groupedMediaItems: AsyncData<GroupedMediaItems>,
+    val linkItems: ImmutableList<MediaItem>,
+    val isLoadingLinks: Boolean,
     val mediaBottomSheetState: MediaBottomSheetState,
     val snackbarMessage: SnackbarMessage?,
     val eventSink: (MediaGalleryEvent) -> Unit,
@@ -26,4 +30,5 @@ data class MediaGalleryState(
 enum class MediaGalleryMode(val stringResource: Int) {
     Images(R.string.screen_media_browser_list_mode_media),
     Files(R.string.screen_media_browser_list_mode_files),
+    Links(R.string.screen_media_browser_list_mode_links),
 }

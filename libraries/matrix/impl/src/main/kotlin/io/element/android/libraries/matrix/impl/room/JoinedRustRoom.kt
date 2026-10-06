@@ -196,6 +196,7 @@ class JoinedRustRoom(
         val focus = when (createTimelineParams) {
             is CreateTimelineParams.PinnedOnly -> TimelineFocus.PinnedEvents
             is CreateTimelineParams.MediaOnly -> TimelineFocus.Live(hideThreadedEvents = hideThreadedEvents)
+            is CreateTimelineParams.LinkableMessages -> TimelineFocus.Live(hideThreadedEvents = hideThreadedEvents)
             is CreateTimelineParams.Focused -> TimelineFocus.Event(
                 eventId = createTimelineParams.focusedEventId.value,
                 numContextEvents = 50u,
@@ -223,6 +224,12 @@ class JoinedRustRoom(
                     RoomMessageEventMessageType.GALLERY,
                 )
             )
+            is CreateTimelineParams.LinkableMessages -> TimelineFilter.OnlyMessage(
+                types = listOf(
+                    RoomMessageEventMessageType.TEXT,
+                    RoomMessageEventMessageType.NOTICE,
+                )
+            )
             is CreateTimelineParams.Focused,
             CreateTimelineParams.PinnedOnly,
             is CreateTimelineParams.Threaded -> {
@@ -239,6 +246,7 @@ class JoinedRustRoom(
             is CreateTimelineParams.Focused -> "focus_${createTimelineParams.focusedEventId}"
             is CreateTimelineParams.MediaOnly -> "MediaGallery_"
             is CreateTimelineParams.MediaOnlyFocused -> "MediaGallery_${createTimelineParams.focusedEventId}"
+            is CreateTimelineParams.LinkableMessages -> "LinksGallery_"
             is CreateTimelineParams.Threaded -> "Thread_${createTimelineParams.threadRootEventId}"
         }
 
@@ -246,7 +254,8 @@ class JoinedRustRoom(
         // but there is no way to exclude data separator at the moment.
         val dateDividerMode = when (createTimelineParams) {
             is CreateTimelineParams.MediaOnly,
-            is CreateTimelineParams.MediaOnlyFocused -> DateDividerMode.MONTHLY
+            is CreateTimelineParams.MediaOnlyFocused,
+            is CreateTimelineParams.LinkableMessages -> DateDividerMode.MONTHLY
             is CreateTimelineParams.Focused,
             CreateTimelineParams.PinnedOnly,
             is CreateTimelineParams.Threaded -> DateDividerMode.DAILY
@@ -255,7 +264,10 @@ class JoinedRustRoom(
         // Track read receipts only for focused and threaded timelines for performance optimization
         val trackReadReceipts = when (createTimelineParams) {
             is CreateTimelineParams.Focused, is CreateTimelineParams.Threaded -> true
-            is CreateTimelineParams.MediaOnly, is CreateTimelineParams.MediaOnlyFocused, CreateTimelineParams.PinnedOnly -> false
+            is CreateTimelineParams.MediaOnly,
+            is CreateTimelineParams.MediaOnlyFocused,
+            is CreateTimelineParams.LinkableMessages,
+            CreateTimelineParams.PinnedOnly -> false
         }
 
         runCatchingExceptions {
@@ -272,6 +284,7 @@ class JoinedRustRoom(
                 val mode = when (createTimelineParams) {
                     is CreateTimelineParams.Focused -> Timeline.Mode.FocusedOnEvent(createTimelineParams.focusedEventId)
                     is CreateTimelineParams.MediaOnly -> Timeline.Mode.Media
+                    is CreateTimelineParams.LinkableMessages -> Timeline.Mode.Live
                     is CreateTimelineParams.MediaOnlyFocused -> Timeline.Mode.FocusedOnEvent(createTimelineParams.focusedEventId)
                     CreateTimelineParams.PinnedOnly -> Timeline.Mode.PinnedEvents
                     is CreateTimelineParams.Threaded -> Timeline.Mode.Thread(createTimelineParams.threadRootEventId)
@@ -284,6 +297,7 @@ class JoinedRustRoom(
                 is CreateTimelineParams.MediaOnlyFocused,
                 is CreateTimelineParams.Threaded -> it.toFocusEventException()
                 CreateTimelineParams.MediaOnly,
+                CreateTimelineParams.LinkableMessages,
                 CreateTimelineParams.PinnedOnly -> it
             }
         }.onFailure {

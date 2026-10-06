@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Temporary strings for the fork's Links category. Never edit localazy.xml;
+    new strings live here and are surfaced by the build as usual.
+-->
+<resources>
+    <string name="screen_media_browser_list_mode_links">"Links"</string>
+    <string name="screen_media_browser_list_loading_links">"Loading links"</string>
+    <string name="screen_media_browser_links_empty_state_title">"No links"</string>
+    <string name="screen_media_browser_links_empty_state_subtitle">"Links shared in this room will appear here."</string>
+</resources>

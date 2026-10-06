@@ -11,21 +11,24 @@ package io.element.android.libraries.mediaviewer.impl.model
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.mediaviewer.impl.gallery.MediaGalleryMode
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 data class GroupedMediaItems(
     val imageAndVideoItems: ImmutableList<MediaItem>,
     val fileItems: ImmutableList<MediaItem>,
+    val linkItems: ImmutableList<MediaItem> = persistentListOf(),
 ) {
     fun getItems(mode: MediaGalleryMode): ImmutableList<MediaItem> {
         return when (mode) {
             MediaGalleryMode.Images -> imageAndVideoItems
             MediaGalleryMode.Files -> fileItems
+            MediaGalleryMode.Links -> linkItems
         }
     }
 }
 
 fun GroupedMediaItems.hasEvent(eventId: EventId): Boolean {
-    return (fileItems + imageAndVideoItems)
+    return (fileItems + imageAndVideoItems + linkItems)
         .filterIsInstance<MediaItem.Event>()
         .any { it.eventId() == eventId }
 }

@@ -303,6 +303,7 @@ internal fun TestScope.createTimelineMediaGalleryDataSource(
         mediaTimeline = mediaTimeline ?: LiveMediaTimeline(room),
         timelineMediaItemsFactory = createTimelineMediaItemsFactory(),
         mediaItemsPostProcessor = MediaItemsPostProcessor(),
+        linksFactory = LinkMediaItemFactory(dateFormatter = FakeDateFormatter()),
     )
 }
 

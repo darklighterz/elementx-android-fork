@@ -20,9 +20,11 @@ class MediaItemsPostProcessor {
     ): GroupedMediaItems {
         val imageAndVideoItems = mutableListOf<MediaItem>()
         val fileItems = mutableListOf<MediaItem>()
+        val linkItems = mutableListOf<MediaItem>()
 
         val imageAndVideoItemsSubList = mutableListOf<MediaItem.Event>()
         val fileItemsSublist = mutableListOf<MediaItem.Event>()
+        val linkItemsSublist = mutableListOf<MediaItem.Link>()
         mediaItems.forEach { item ->
             when (item) {
                 is MediaItem.DateSeparator -> {
@@ -40,6 +42,13 @@ class MediaItemsPostProcessor {
                         fileItems.addAll(fileItemsSublist)
                         fileItemsSublist.clear()
                     }
+                    if (linkItemsSublist.isNotEmpty()) {
+                        // Date separator first
+                        linkItems.add(item)
+                        // Then events
+                        linkItems.addAll(linkItemsSublist)
+                        linkItemsSublist.clear()
+                    }
                 }
                 is MediaItem.Event -> {
                     when (item) {
@@ -54,7 +63,12 @@ class MediaItemsPostProcessor {
                         }
                     }
                 }
+                is MediaItem.Link -> {
+                    linkItemsSublist.add(item)
+                }
                 is MediaItem.LoadingIndicator -> {
+                    // Only for the media timeline: the links list comes from its own timeline and
+                    // renders its own loading state, so a media pagination indicator must not land here.
                     imageAndVideoItems.add(item)
                     fileItems.add(item)
                 }
@@ -68,9 +82,14 @@ class MediaItemsPostProcessor {
             // Should not happen, since the SDK is always adding a date separator
             fileItems.addAll(fileItemsSublist)
         }
+        if (linkItemsSublist.isNotEmpty()) {
+            // Should not happen, since the SDK is always adding a date separator
+            linkItems.addAll(linkItemsSublist)
+        }
         return GroupedMediaItems(
             imageAndVideoItems = imageAndVideoItems.toImmutableList(),
             fileItems = fileItems.toImmutableList(),
+            linkItems = linkItems.toImmutableList(),
         )
     }
 }

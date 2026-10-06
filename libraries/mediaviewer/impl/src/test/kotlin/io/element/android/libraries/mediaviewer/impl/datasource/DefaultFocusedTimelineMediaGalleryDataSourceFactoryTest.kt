@@ -9,6 +9,7 @@
 package io.element.android.libraries.mediaviewer.impl.datasource
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemImage
@@ -21,6 +22,7 @@ class DefaultFocusedTimelineMediaGalleryDataSourceFactoryTest {
         val sut = DefaultFocusedTimelineMediaGalleryDataSourceFactory(
             room = FakeJoinedRoom(),
             timelineMediaItemsFactory = createTimelineMediaItemsFactory(),
+            linksFactory = LinkMediaItemFactory(dateFormatter = FakeDateFormatter()),
             mediaItemsPostProcessor = MediaItemsPostProcessor(),
         )
         val result = sut.createFor(

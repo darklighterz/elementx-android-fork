@@ -92,6 +92,7 @@ class FocusedMediaTimeline(
     ).let {
         GroupedMediaItems(
             fileItems = it,
+            linkItems = it,
             imageAndVideoItems = it,
         )
     }

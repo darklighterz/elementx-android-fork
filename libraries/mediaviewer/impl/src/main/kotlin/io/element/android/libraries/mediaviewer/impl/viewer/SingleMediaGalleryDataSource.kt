@@ -26,6 +26,8 @@ import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
 import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 
 class SingleMediaGalleryDataSource(
@@ -41,12 +43,18 @@ class SingleMediaGalleryDataSource(
     override suspend fun loadMore(direction: Timeline.PaginationDirection) = Unit
     override suspend fun deleteItem(eventId: EventId) = Unit
 
+    // Links come from a text timeline the gallery does not open; these sources never show them.
+    override fun loadMoreLinks(coroutineScope: CoroutineScope) = Unit
+    override val linkItemsFlow: StateFlow<List<MediaItem>> = MutableStateFlow(emptyList())
+    override val isLoadingLinksFlow: StateFlow<Boolean> = MutableStateFlow(false)
+
     companion object {
         fun createFrom(
             params: MediaViewerEntryPoint.Params.Avatar,
             contentValidationCache: EventContentValidationCache,
         ) = SingleMediaGalleryDataSource(
             data = GroupedMediaItems(
+                linkItems = persistentListOf(),
                 // Always use imageAndVideoItems, in Single mode, this is the data that will be used
                 imageAndVideoItems = persistentListOf(
                     MediaItem.Image(

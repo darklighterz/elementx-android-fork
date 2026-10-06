@@ -45,6 +45,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +56,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.androidutils.system.openUrlInExternalApp
 import io.element.android.libraries.designsystem.atomic.molecules.IconTitleSubtitleMolecule
 import io.element.android.libraries.designsystem.background.OnboardingBackground
 import io.element.android.libraries.designsystem.components.BigIcon
@@ -90,6 +92,7 @@ import io.element.android.libraries.mediaviewer.impl.gallery.ui.AudioItemView
 import io.element.android.libraries.mediaviewer.impl.gallery.ui.DateItemView
 import io.element.android.libraries.mediaviewer.impl.gallery.ui.FileItemView
 import io.element.android.libraries.mediaviewer.impl.gallery.ui.ImageItemView
+import io.element.android.libraries.mediaviewer.impl.gallery.ui.LinkItemView
 import io.element.android.libraries.mediaviewer.impl.gallery.ui.VideoItemView
 import io.element.android.libraries.mediaviewer.impl.gallery.ui.VoiceItemView
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
@@ -229,6 +232,22 @@ private fun MediaGalleryPage(
     onItemClick: (MediaItem.Event) -> Unit,
 ) {
     val groupedMediaItems = state.groupedMediaItems
+    if (mode == MediaGalleryMode.Links) {
+        // Links come from their own timeline, so their loading and empty states are independent of
+        // the media timeline that backs the Images and Files tabs.
+        when {
+            state.isLoadingLinks -> LoadingContent(mode)
+            state.linkItems.isEmpty() -> MediaGalleryLinks(
+                links = state.linkItems,
+                eventSink = state.eventSink,
+            )
+            else -> MediaGalleryLinks(
+                links = state.linkItems,
+                eventSink = state.eventSink,
+            )
+        }
+        return
+    }
     if (groupedMediaItems.isLoadingItems(mode)) {
         // Need to trigger a pagination now if there is only one LoadingIndicator.
         val loadingItem = groupedMediaItems.dataOrNull()?.getItems(mode)?.singleOrNull() as? MediaItem.LoadingIndicator
@@ -319,6 +338,68 @@ private fun MediaGalleryFiles(
 }
 
 @Composable
+private fun MediaGalleryLinks(
+    links: ImmutableList<MediaItem>,
+    eventSink: (MediaGalleryEvent) -> Unit,
+) {
+    if (links.isEmpty()) {
+        EmptyContent(
+            titleRes = R.string.screen_media_browser_links_empty_state_title,
+            subtitleRes = R.string.screen_media_browser_links_empty_state_subtitle,
+            icon = CompoundIcons.Link(),
+        )
+    } else {
+        MediaGalleryLinksList(
+            links = links,
+            eventSink = eventSink,
+        )
+    }
+}
+
+@Composable
+private fun MediaGalleryLinksList(
+    links: ImmutableList<MediaItem>,
+    eventSink: (MediaGalleryEvent) -> Unit,
+) {
+    val context = LocalContext.current
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = lazyColumnContentPadding,
+    ) {
+        items(
+            items = links,
+            key = { it.id() },
+            contentType = { it::class.java },
+        ) { item ->
+            when (item) {
+                is MediaItem.Link -> LinkItemView(
+                    modifier = Modifier.animateItem(),
+                    link = item,
+                    onClick = {
+                        context.openUrlInExternalApp(item.url)
+                    },
+                    onLongClick = {
+                        eventSink(MediaGalleryEvent.CopyLink(item.url))
+                    },
+                )
+                is MediaItem.DateSeparator -> DateItemView(
+                    modifier = Modifier.animateItem(),
+                    item = item,
+                )
+                is MediaItem.LoadingIndicator -> LoadingMoreIndicator(
+                    modifier = Modifier.animateItem(),
+                    item = item,
+                    eventSink = eventSink,
+                )
+                is MediaItem.Event -> {
+                    // Should not happen
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MediaGalleryFilesList(
     files: ImmutableList<MediaItem>,
     eventSink: (MediaGalleryEvent) -> Unit,
@@ -374,7 +455,8 @@ private fun MediaGalleryFilesList(
                     )
                 }
                 is MediaItem.Image,
-                is MediaItem.Video -> {
+                is MediaItem.Video,
+                is MediaItem.Link -> {
                     // Should not happen
                 }
                 is MediaItem.DateSeparator -> DateItemView(
@@ -411,7 +493,8 @@ private fun MediaGalleryImageGrid(
             span = { item ->
                 when (item) {
                     is MediaItem.LoadingIndicator,
-                    is MediaItem.DateSeparator -> GridItemSpan(maxLineSpan)
+                    is MediaItem.DateSeparator,
+                    is MediaItem.Link -> GridItemSpan(maxLineSpan)
                     is MediaItem.Event -> GridItemSpan(1)
                 }
             },
@@ -466,7 +549,8 @@ private fun MediaGalleryImageGrid(
                 is MediaItem.Voice -> {
                     // Should not happen
                 }
-                is MediaItem.File -> {
+                is MediaItem.File,
+                is MediaItem.Link -> {
                     // Should not happen
                 }
                 is MediaItem.Image -> ImageItemView(
@@ -583,6 +667,7 @@ private fun LoadingContent(
             val res = when (mode) {
                 MediaGalleryMode.Images -> R.string.screen_media_browser_list_loading_media
                 MediaGalleryMode.Files -> R.string.screen_media_browser_list_loading_files
+                MediaGalleryMode.Links -> R.string.screen_media_browser_list_loading_links
             }
             Text(
                 text = stringResource(res),

@@ -132,6 +132,26 @@ fun aMediaItemDateSeparator(
     )
 }
 
+fun aMediaItemLink(
+    id: UniqueId = UniqueId("linkId"),
+    url: String = "https://www.example.org",
+    eventId: EventId? = null,
+    senderId: UserId? = null,
+    senderName: String = "Alice",
+    dateSent: String = "October 2024",
+    dateSentFull: String = "October 2024",
+): MediaItem.Link {
+    return MediaItem.Link(
+        id = id,
+        url = url,
+        eventId = eventId,
+        senderId = senderId,
+        senderName = senderName,
+        dateSent = dateSent,
+        dateSentFull = dateSentFull,
+    )
+}
+
 fun aMediaItemLoadingIndicator(
     id: UniqueId = UniqueId("loadingId"),
     direction: Timeline.PaginationDirection = Timeline.PaginationDirection.BACKWARDS,

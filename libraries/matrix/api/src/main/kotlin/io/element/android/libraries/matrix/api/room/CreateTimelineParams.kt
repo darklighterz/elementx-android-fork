@@ -17,4 +17,11 @@ sealed interface CreateTimelineParams {
     data class MediaOnlyFocused(val focusedEventId: EventId) : CreateTimelineParams
     data object PinnedOnly : CreateTimelineParams
     data class Threaded(val threadRootEventId: ThreadId) : CreateTimelineParams
+
+    /**
+     * A timeline of the messages that can carry a link, used by the Media and files screen's Links
+     * list. Distinct from [MediaOnly] because attachment events never contain a link: link text
+     * lives in text and notice messages, which [MediaOnly] filters out entirely.
+     */
+    data object LinkableMessages : CreateTimelineParams
 }

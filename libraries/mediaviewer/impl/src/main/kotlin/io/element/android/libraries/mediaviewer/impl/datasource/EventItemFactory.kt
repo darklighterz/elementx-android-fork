@@ -18,6 +18,7 @@ import io.element.android.libraries.matrix.api.timeline.MatrixTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.AudioMessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.CallNotifyContent
 import io.element.android.libraries.matrix.api.timeline.item.event.EmoteMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.EventTimelineItem
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseMessageLikeContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FailedToParseStateContent
 import io.element.android.libraries.matrix.api.timeline.item.event.FileMessageType
@@ -60,7 +61,7 @@ class EventItemFactory(
 ) {
     fun create(
         currentTimelineItem: MatrixTimelineItem.Event,
-    ): List<MediaItem.Event> {
+    ): List<MediaItem> {
         val event = currentTimelineItem.event
         val dateSent = dateFormatter.format(
             currentTimelineItem.event.timestamp,
@@ -92,12 +93,30 @@ class EventItemFactory(
             is MessageContent -> {
                 when (val type = content.type) {
                     is EmoteMessageType,
-                    is NoticeMessageType,
                     is OtherMessageType,
-                    is LocationMessageType,
-                    is TextMessageType -> {
+                    is LocationMessageType -> {
                         Timber.w("Should not happen: ${content.type}")
                         emptyList()
+                    }
+                    is TextMessageType -> {
+                        linkItems(
+                            currentTimelineItem = currentTimelineItem,
+                            body = type.body,
+                            formattedBody = type.formatted?.body,
+                            event = event,
+                            dateSent = dateSent,
+                            dateSentFull = dateSentFull,
+                        )
+                    }
+                    is NoticeMessageType -> {
+                        linkItems(
+                            currentTimelineItem = currentTimelineItem,
+                            body = type.body,
+                            formattedBody = type.formatted?.body,
+                            event = event,
+                            dateSent = dateSent,
+                            dateSentFull = dateSentFull,
+                        )
                     }
                     is GalleryMessageType -> {
                         val baseId = currentTimelineItem.uniqueId.value
@@ -331,6 +350,29 @@ class EventItemFactory(
                 }
             }
         }
+    }
+
+    private fun linkItems(
+        currentTimelineItem: MatrixTimelineItem.Event,
+        body: String,
+        formattedBody: String?,
+        event: EventTimelineItem,
+        dateSent: String,
+        dateSentFull: String,
+    ): List<MediaItem> {
+        val baseId = currentTimelineItem.uniqueId.value
+        return LinkExtractor.extract(body = body, formattedBody = formattedBody)
+            .mapIndexed { index, url ->
+                MediaItem.Link(
+                    id = UniqueId("${baseId}_link_$index"),
+                    url = url,
+                    eventId = currentTimelineItem.eventId,
+                    senderId = event.sender,
+                    senderName = event.senderProfile.getDisambiguatedDisplayName(event.sender),
+                    dateSent = dateSent,
+                    dateSentFull = dateSentFull,
+                )
+            }
     }
 
     private fun createMediaInfo(

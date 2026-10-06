@@ -23,6 +23,7 @@ import io.element.android.libraries.mediaviewer.impl.model.aMediaItemAudio
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemDateSeparator
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemFile
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemImage
+import io.element.android.libraries.mediaviewer.impl.model.aMediaItemLink
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemLoadingIndicator
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemVideo
 import io.element.android.libraries.mediaviewer.impl.model.aMediaItemVoice
@@ -103,6 +104,26 @@ open class MediaGalleryStatePreviewParam : PreviewParameterProvider<MediaGallery
                 ),
             ),
             aMediaGalleryState(mediaBottomSheetState = aMediaBottomSheetStateDetails()),
+            aMediaGalleryState(mode = MediaGalleryMode.Links),
+            aMediaGalleryState(
+                mode = MediaGalleryMode.Links,
+                linkItems = listOf(
+                    aMediaItemDateSeparator(id = UniqueId("0")),
+                    aMediaItemLink(id = UniqueId("1"), url = "https://www.element.io/docs/getting-started"),
+                    aMediaItemLink(
+                        id = UniqueId("2"),
+                        url = "https://news.example.org/2025/10/a-long-article-title-that-will-be-truncated",
+                        senderName = "Bob",
+                        dateSent = "September 2004",
+                    ),
+                    aMediaItemLink(id = UniqueId("3"), url = "https://example.com"),
+                    aMediaItemLoadingIndicator(),
+                ),
+            ),
+            aMediaGalleryState(
+                mode = MediaGalleryMode.Links,
+                groupedMediaItems = AsyncData.Failure(Exception("Failed to load links")),
+            ),
             aMediaGalleryState(
                 groupedMediaItems = AsyncData.Failure(Exception("Failed to load media")),
             ),
@@ -138,11 +159,15 @@ private fun aMediaGalleryState(
     roomName: String = ROOM_NAME,
     mode: MediaGalleryMode = MediaGalleryMode.Images,
     groupedMediaItems: AsyncData<GroupedMediaItems> = AsyncData.Uninitialized,
+    linkItems: List<MediaItem> = emptyList(),
+    isLoadingLinks: Boolean = false,
     mediaBottomSheetState: MediaBottomSheetState = MediaBottomSheetState.Hidden,
 ) = MediaGalleryState(
     roomName = roomName,
     mode = mode,
     groupedMediaItems = groupedMediaItems,
+    linkItems = linkItems.toImmutableList(),
+    isLoadingLinks = isLoadingLinks,
     mediaBottomSheetState = mediaBottomSheetState,
     snackbarMessage = null,
     eventSink = {}
@@ -151,7 +176,9 @@ private fun aMediaGalleryState(
 fun aGroupedMediaItems(
     imageAndVideoItems: List<MediaItem> = emptyList(),
     fileItems: List<MediaItem> = emptyList(),
+    linkItems: List<MediaItem> = emptyList(),
 ) = GroupedMediaItems(
     imageAndVideoItems = imageAndVideoItems.toImmutableList(),
     fileItems = fileItems.toImmutableList(),
+    linkItems = linkItems.toImmutableList(),
 )

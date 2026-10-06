@@ -12,10 +12,12 @@ import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.timeline.Timeline
 import io.element.android.libraries.mediaviewer.impl.model.GroupedMediaItems
+import io.element.android.libraries.mediaviewer.impl.model.MediaItem
 import io.element.android.tests.testutils.lambda.lambdaError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 class FakeMediaGalleryDataSource(
     initialData: AsyncData<GroupedMediaItems> = AsyncData.Uninitialized,
@@ -23,6 +25,7 @@ class FakeMediaGalleryDataSource(
     private val startLambda: () -> Unit = { lambdaError() },
     private val loadMoreLambda: (Timeline.PaginationDirection) -> Unit = { lambdaError() },
     private val deleteItemLambda: (EventId) -> Unit = { lambdaError() },
+    private val loadMoreLinksLambda: (CoroutineScope) -> Unit = { },
 ) : MediaGalleryDataSource {
     override fun start(coroutineScope: CoroutineScope) = startLambda()
 
@@ -49,4 +52,8 @@ class FakeMediaGalleryDataSource(
     override suspend fun deleteItem(eventId: EventId) {
         deleteItemLambda(eventId)
     }
+
+    override fun loadMoreLinks(coroutineScope: CoroutineScope) = loadMoreLinksLambda(coroutineScope)
+    override val linkItemsFlow: MutableStateFlow<List<MediaItem>> = MutableStateFlow(emptyList())
+    override val isLoadingLinksFlow: MutableStateFlow<Boolean> = MutableStateFlow(false)
 }

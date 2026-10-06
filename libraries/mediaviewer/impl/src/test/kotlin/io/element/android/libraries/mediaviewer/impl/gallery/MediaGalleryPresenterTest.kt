@@ -25,6 +25,7 @@ import io.element.android.libraries.matrix.test.A_USER_ID
 import io.element.android.libraries.matrix.test.A_USER_ID_2
 import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
+import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.aRoomInfo
 import io.element.android.libraries.matrix.test.room.powerlevels.FakeRoomPermissions
@@ -535,6 +536,7 @@ class MediaGalleryPresenterTest {
             localMediaActions = localMediaActions,
             snackbarDispatcher = snackbarDispatcher,
             contentScannerService = { _, _ -> },
+            clipboardHelper = FakeClipboardHelper(),
         )
     }
 }
