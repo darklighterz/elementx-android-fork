@@ -22,6 +22,10 @@ data class MediaGalleryState(
     val groupedMediaItems: AsyncData<GroupedMediaItems>,
     val linkItems: ImmutableList<MediaItem>,
     val isLoadingLinks: Boolean,
+    /** True while a trailing "load more" request is in flight. */
+    val isLoadingMoreLinks: Boolean,
+    /** True once the start of the room history is reached; the list must stop asking for more. */
+    val hasReachedLinksEnd: Boolean,
     val mediaBottomSheetState: MediaBottomSheetState,
     val snackbarMessage: SnackbarMessage?,
     val eventSink: (MediaGalleryEvent) -> Unit,

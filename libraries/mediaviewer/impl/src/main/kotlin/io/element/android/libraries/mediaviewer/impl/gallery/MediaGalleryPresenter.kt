@@ -105,6 +105,8 @@ class MediaGalleryPresenter(
 
         val linkItems by mediaGalleryDataSource.linkItemsFlow.collectAsState()
         val isLoadingLinks by mediaGalleryDataSource.isLoadingLinksFlow.collectAsState()
+        val isLoadingMoreLinks by mediaGalleryDataSource.isLoadingMoreLinksFlow.collectAsState()
+        val hasReachedLinksEnd by mediaGalleryDataSource.hasReachedLinksEndFlow.collectAsState()
 
         // The links timeline is only opened when the Links tab is first shown, so that the Images and
         // Files tabs keep their current cost.
@@ -206,7 +208,7 @@ class MediaGalleryPresenter(
             roomName = roomInfo.name.orEmpty(),
             mode = mode,
             groupedMediaItems = groupedMediaItems,
-            linkItems = if (!isLoadingLinks && linkItems.isNotEmpty()) {
+            linkItems = if (!isLoadingLinks && linkItems.isNotEmpty() && !hasReachedLinksEnd) {
                 // Trailing indicator: when it scrolls into view the page requests more links.
                 (linkItems + MediaItem.LoadingIndicator(
                     id = UniqueId("loading_more_links"),
@@ -217,6 +219,8 @@ class MediaGalleryPresenter(
                 linkItems.toImmutableList()
             },
             isLoadingLinks = isLoadingLinks,
+            isLoadingMoreLinks = isLoadingMoreLinks,
+            hasReachedLinksEnd = hasReachedLinksEnd,
             mediaBottomSheetState = mediaBottomSheetState,
             snackbarMessage = snackbarMessage,
             eventSink = ::handleEvent,

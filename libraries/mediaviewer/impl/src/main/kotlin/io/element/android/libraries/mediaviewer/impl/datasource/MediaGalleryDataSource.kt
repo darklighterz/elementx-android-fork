@@ -53,6 +53,8 @@ interface MediaGalleryDataSource {
     fun loadMoreLinks(coroutineScope: CoroutineScope)
     val linkItemsFlow: StateFlow<List<MediaItem>>
     val isLoadingLinksFlow: StateFlow<Boolean>
+    val isLoadingMoreLinksFlow: StateFlow<Boolean>
+    val hasReachedLinksEndFlow: StateFlow<Boolean>
 }
 
 @SingleIn(RoomScope::class)
@@ -76,7 +78,14 @@ class TimelineMediaGalleryDataSource(
     override val linkItemsFlow: StateFlow<List<MediaItem>> = _linkItems.asStateFlow()
     private val _isLoadingLinks = MutableStateFlow(false)
     override val isLoadingLinksFlow: StateFlow<Boolean> = _isLoadingLinks.asStateFlow()
+    // Derived from the links timeline's own pagination status, so the "load more" indicator stops
+    // spinning as soon as the SDK reports the start of the room history has been reached.
+    private val _isLoadingMoreLinks = MutableStateFlow(false)
+    override val isLoadingMoreLinksFlow: StateFlow<Boolean> = _isLoadingMoreLinks.asStateFlow()
+    private val _hasReachedLinksEnd = MutableStateFlow(true)
+    override val hasReachedLinksEndFlow: StateFlow<Boolean> = _hasReachedLinksEnd.asStateFlow()
     private var linksJob: Job? = null
+    private var linksStatusJob: Job? = null
 
     private val groupedMediaItemsFlow = MutableSharedFlow<AsyncData<GroupedMediaItems>>(replay = 1, extraBufferCapacity = 10)
 
@@ -149,6 +158,11 @@ class TimelineMediaGalleryDataSource(
     override fun loadMoreLinks(coroutineScope: CoroutineScope) {
         val existing = linksTimeline
         if (existing != null) {
+            // Never ask again once the history start is reached: the request would resolve to nothing
+            // and the trailing indicator would spin forever.
+            if (!existing.backwardPaginationStatus.value.canPaginate) {
+                return
+            }
             coroutineScope.launch {
                 existing.paginate(Timeline.PaginationDirection.BACKWARDS)
             }
@@ -163,6 +177,13 @@ class TimelineMediaGalleryDataSource(
                 .fold(
                     onSuccess = { newTimeline ->
                         linksTimeline = newTimeline
+                        linksStatusJob?.cancel()
+                        linksStatusJob = launch {
+                            newTimeline.backwardPaginationStatus.collect { status ->
+                                _isLoadingMoreLinks.value = status.isPaginating
+                                _hasReachedLinksEnd.value = !status.hasMoreToLoad
+                            }
+                        }
                         // The timeline opens at the live edge; pull history in so older links show up.
                         newTimeline.paginate(Timeline.PaginationDirection.BACKWARDS)
                         newTimeline.timelineItems

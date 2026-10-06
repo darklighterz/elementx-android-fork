@@ -161,6 +161,8 @@ private fun aMediaGalleryState(
     groupedMediaItems: AsyncData<GroupedMediaItems> = AsyncData.Uninitialized,
     linkItems: List<MediaItem> = emptyList(),
     isLoadingLinks: Boolean = false,
+    isLoadingMoreLinks: Boolean = false,
+    hasReachedLinksEnd: Boolean = true,
     mediaBottomSheetState: MediaBottomSheetState = MediaBottomSheetState.Hidden,
 ) = MediaGalleryState(
     roomName = roomName,
@@ -168,6 +170,8 @@ private fun aMediaGalleryState(
     groupedMediaItems = groupedMediaItems,
     linkItems = linkItems.toImmutableList(),
     isLoadingLinks = isLoadingLinks,
+    isLoadingMoreLinks = isLoadingMoreLinks,
+    hasReachedLinksEnd = hasReachedLinksEnd,
     mediaBottomSheetState = mediaBottomSheetState,
     snackbarMessage = null,
     eventSink = {}

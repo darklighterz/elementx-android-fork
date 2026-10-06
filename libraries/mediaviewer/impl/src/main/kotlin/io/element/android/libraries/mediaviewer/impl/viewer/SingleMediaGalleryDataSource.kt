@@ -47,6 +47,8 @@ class SingleMediaGalleryDataSource(
     override fun loadMoreLinks(coroutineScope: CoroutineScope) = Unit
     override val linkItemsFlow: StateFlow<List<MediaItem>> = MutableStateFlow(emptyList())
     override val isLoadingLinksFlow: StateFlow<Boolean> = MutableStateFlow(false)
+    override val isLoadingMoreLinksFlow: StateFlow<Boolean> = MutableStateFlow(false)
+    override val hasReachedLinksEndFlow: StateFlow<Boolean> = MutableStateFlow(true)
 
     companion object {
         fun createFrom(

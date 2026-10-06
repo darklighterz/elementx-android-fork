@@ -56,4 +56,6 @@ class FakeMediaGalleryDataSource(
     override fun loadMoreLinks(coroutineScope: CoroutineScope) = loadMoreLinksLambda(coroutineScope)
     override val linkItemsFlow: MutableStateFlow<List<MediaItem>> = MutableStateFlow(emptyList())
     override val isLoadingLinksFlow: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    override val isLoadingMoreLinksFlow: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    override val hasReachedLinksEndFlow: MutableStateFlow<Boolean> = MutableStateFlow(true)
 }
