@@ -204,10 +204,12 @@ internal fun MessagesViewTopBarPreview() = ElementPreview {
         onBackClick = {},
         menuActions = {
             MessagesMenuActions(
+                displaySearch = true,
                 roomCallState = roomCallState,
                 displayThreads = displayThreads,
                 onJoinCallClick = {},
                 onThreadsListClick = {},
+                onSearchClick = {},
             )
         }
     )

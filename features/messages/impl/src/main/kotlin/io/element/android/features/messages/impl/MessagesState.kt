@@ -52,6 +52,8 @@ data class MessagesState(
     val inviteProgress: AsyncData<Unit>,
     val showReinvitePrompt: Boolean,
     val enableTextFormatting: Boolean,
+    /** Whether the local search index is attached, i.e. whether in-room message search can be offered. */
+    val isMessageSearchEnabled: Boolean = false,
     val roomCallState: RoomCallState,
     val appName: String,
     val pinnedMessagesBannerState: PinnedMessagesBannerState,

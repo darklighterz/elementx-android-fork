@@ -152,8 +152,11 @@ enum class FeatureFlags(
         key = "feature.message_search",
         title = "Message search",
         description = "Index messages locally so they can be searched. Only messages received while enabled are indexed.",
+        // This also gates the in-room search entry point, so offer the flag in Labs where a user
+        // can actually reach it; it stays off until they turn it on.
         defaultValue = { false },
         isFinished = false,
+        isInLabs = true,
     ),
     NewTimelineEventRenderer(
         key = "feature.new_timeline_event_renderer",

@@ -42,6 +42,7 @@ import io.element.android.features.messages.impl.attachments.preview.Attachments
 import io.element.android.features.messages.impl.pinned.DefaultPinnedEventsTimelineProvider
 import io.element.android.features.messages.impl.pinned.list.PinnedMessagesListNode
 import io.element.android.features.messages.impl.report.ReportMessageNode
+import io.element.android.features.messages.impl.search.RoomSearchNode
 import io.element.android.features.messages.impl.threads.ThreadedMessagesNode
 import io.element.android.features.messages.impl.threads.list.ThreadsListNode
 import io.element.android.features.messages.impl.timeline.TimelineController
@@ -200,6 +201,9 @@ class MessagesFlowNode(
 
         @Parcelize
         data object PinnedMessagesList : NavTarget
+
+        @Parcelize
+        data object RoomSearch : NavTarget
 
         @Parcelize
         data object KnockRequestsList : NavTarget
@@ -362,6 +366,10 @@ class MessagesFlowNode(
 
                     override fun navigateToThreadsList() {
                         backstack.push(NavTarget.ThreadsList)
+                    }
+
+                    override fun navigateToRoomSearch() {
+                        backstack.push(NavTarget.RoomSearch)
                     }
 
                     override fun navigateToDeveloperSettings() {
@@ -559,6 +567,14 @@ class MessagesFlowNode(
                     }
                 }
                 createNode<PinnedMessagesListNode>(buildContext, plugins = listOf(callback))
+            }
+            NavTarget.RoomSearch -> {
+                val callback = object : RoomSearchNode.Callback {
+                    override fun viewInTimeline(eventId: EventId) {
+                        this@MessagesFlowNode.viewInTimeline(eventId)
+                    }
+                }
+                createNode<RoomSearchNode>(buildContext, plugins = listOf(callback))
             }
             NavTarget.KnockRequestsList -> {
                 knockRequestsListEntryPoint.createNode(this, buildContext)

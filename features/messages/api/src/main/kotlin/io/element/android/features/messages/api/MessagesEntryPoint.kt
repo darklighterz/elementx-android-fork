@@ -30,6 +30,10 @@ interface MessagesEntryPoint : FeatureEntryPoint {
 
         @Parcelize
         data object PinnedMessages : InitialTarget
+
+        /** Search the messages of this room only. */
+        @Parcelize
+        data object RoomSearch : InitialTarget
     }
 
     interface Callback : Plugin {

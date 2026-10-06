@@ -3,6 +3,8 @@
   Strings added by this fork. Kept out of localazy.xml, which is generated.
 -->
 <resources>
+    <string name="screen_labs_message_search">"Search messages in a room"</string>
+    <string name="screen_labs_message_search_description">"Search the messages of a room from its menu. Messages are indexed locally as they arrive; only messages received from now on can be found."</string>
     <string name="screen_labs_jump_to_unread">"Open rooms at the first unread message"</string>
     <string name="screen_labs_jump_to_unread_description">"Rooms open at the first message you have not read, instead of the newest one, and a button is shown to return there."</string>
 </resources>

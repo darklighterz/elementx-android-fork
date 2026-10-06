@@ -89,6 +89,7 @@ class LabsPresenter(
             key(enabledFeature.feature.key) {
                 val title = when (enabledFeature.feature) {
                     FeatureFlags.Threads -> stringProvider.getString(R.string.screen_labs_enable_threads)
+                    FeatureFlags.MessageSearch -> stringProvider.getString(R.string.screen_labs_message_search)
                     FeatureFlags.JumpToUnread -> stringProvider.getString(R.string.screen_labs_jump_to_unread)
                     FeatureFlags.SendGalleryMessages -> stringProvider.getString(R.string.screen_labs_enable_gallery)
                     FeatureFlags.Knock -> stringProvider.getString(R.string.screen_labs_enable_knocking)
@@ -96,6 +97,7 @@ class LabsPresenter(
                 }
                 val description = when (enabledFeature.feature) {
                     FeatureFlags.Threads -> stringProvider.getString(R.string.screen_labs_enable_threads_description)
+                    FeatureFlags.MessageSearch -> stringProvider.getString(R.string.screen_labs_message_search_description)
                     FeatureFlags.JumpToUnread -> stringProvider.getString(R.string.screen_labs_jump_to_unread_description)
                     FeatureFlags.SendGalleryMessages -> stringProvider.getString(R.string.screen_labs_enable_gallery_description)
                     FeatureFlags.Knock -> stringProvider.getString(R.string.screen_labs_enable_knocking_description)
@@ -103,6 +105,7 @@ class LabsPresenter(
                 }
                 val icon = when (enabledFeature.feature) {
                     FeatureFlags.Threads -> CompoundIcons.Threads()
+                    FeatureFlags.MessageSearch -> CompoundIcons.Search()
                     FeatureFlags.JumpToUnread -> CompoundIcons.Threads()
                     FeatureFlags.SendGalleryMessages -> CompoundIcons.Image()
                     FeatureFlags.Knock -> CompoundIcons.AskToJoin()

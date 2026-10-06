@@ -23,4 +23,7 @@
     <string name="screen_image_edition_a11y_tool_airbrush">Airbrush</string>
     <string name="screen_image_edition_a11y_polygon_fill">Fill shapes</string>
     <string name="screen_image_edition_hint_double_tap_to_close">Double-tap to close the shape</string>
+    <string name="screen_room_search_title">"Search in this room"</string>
+    <string name="screen_room_search_placeholder">"Search messages"</string>
+    <string name="screen_room_search_no_results">"No messages found"</string>
 </resources>
