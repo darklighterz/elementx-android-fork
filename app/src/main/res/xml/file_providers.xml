@@ -7,5 +7,6 @@
   -->
 <paths>
     <cache-path name="cache" path="." />
+    <cache-path name="captures" path="captures/" />
     <files-path name="notification_sounds" path="notification_sounds/" />
 </paths>

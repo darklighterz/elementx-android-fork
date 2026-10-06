@@ -174,9 +174,17 @@ class DefaultPickerProvider(
     /**
      * The file a camera app writes its capture to.
      *
-     * It is created empty up front, because `ACTION_IMAGE_CAPTURE` requires the destination to
-     * already exist: a camera that opens the uri itself instead of asking us to create it fails
-     * with `FileNotFoundException` when the path is missing, and the capture is lost.
+     * Two things matter here:
+     *
+     * 1. It is created empty up front, because `ACTION_IMAGE_CAPTURE` requires the destination to
+     *    already exist: a camera that opens the uri itself instead of asking us to create it fails
+     *    with `FileNotFoundException` when the path is missing, and the capture is lost.
+     * 2. It lives in `captures/`, **not** directly in the cache root. The preview screen pre-processes
+     *    media in the background as soon as the editor is closed, and that pre-processing ends by
+     *    deleting the source uri for anything under `fileprovider/cache` — so a capture written to the
+     *    cache root is deleted out from under the editor, and editing or sending it then fails with
+     *    `FileNotFoundException: ENOENT`. A subdirectory is not covered by the FileProvider paths
+     *    declared for `cacheDir` alone, so [getTemporaryUri] must add one for it.
      */
     private fun temporaryCaptureFile(
         filename: String,
@@ -195,7 +203,11 @@ class DefaultPickerProvider(
     private fun getTemporaryFile(
         filename: String,
     ): File {
-        return File(context.cacheDir, filename)
+        // A subdirectory of the cache the TemporaryUriDeleter does not claim, see [temporaryCaptureFile].
+        return File(context.cacheDir, CAPTURES_DIRECTORY_NAME).let { directory ->
+            directory.mkdirs()
+            File(directory, filename)
+        }
     }
 
     private fun getTemporaryUri(
@@ -203,5 +215,9 @@ class DefaultPickerProvider(
     ): Uri {
         val authority = "${context.packageName}.fileprovider"
         return FileProvider.getUriForFile(context, authority, file)
+    }
+
+    private companion object {
+        const val CAPTURES_DIRECTORY_NAME = "captures"
     }
 }
