@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Strings added by this fork. Kept out of localazy.xml, which is generated.
+-->
+<resources>
+    <string name="screen_labs_jump_to_unread">"Open rooms at the first unread message"</string>
+    <string name="screen_labs_jump_to_unread_description">"Rooms open at the first message you have not read, instead of the newest one, and a button is shown to return there."</string>
+</resources>

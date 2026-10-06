@@ -108,6 +108,7 @@ enum class FeatureFlags(
             "when new messages arrive while scrolled away.",
         defaultValue = { false },
         isFinished = false,
+        isInLabs = true,
     ),
     SlashCommand(
         key = "feature.slash_command",

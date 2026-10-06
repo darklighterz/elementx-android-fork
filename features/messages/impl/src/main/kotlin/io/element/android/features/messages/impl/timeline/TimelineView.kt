@@ -409,6 +409,33 @@ private fun BoxScope.TimelineScrollHelper(
         }
     }
 
+    // Open the room at the first unread message instead of the newest one, which is what the
+    // jump-to-unread FAB offers to do by hand. Resolved only from state the view already holds, so
+    // it cannot change what the presenter emits or disturb the tests that assert on those states.
+    //
+    //  - InWindow: the read marker's row is in the loaded timeline, so the first unread message is
+    //    [index] and we anchor there once the row really exists.
+    //  - OutOfWindow: the marker is older than the loaded window, so the first unread message has
+    //    not been loaded at all; [RoomInfo.numUnreadMessages] is authoritative for unread content
+    //    and the live edge is the bottom ([index] == 0), which only happens after the room has
+    //    been caught up, so treat it as nothing left to read.
+    //
+    // Runs once per screen. Never moves the list backwards over messages that are already read.
+    var openAtFirstUnreadHandled by remember { mutableStateOf(false) }
+    val liveEdgeIndex by remember {
+        derivedStateOf { lazyListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+    }
+    LaunchedEffect(jumpToUnread, liveEdgeIndex, hasAnyEvent) {
+        if (openAtFirstUnreadHandled || !hasAnyEvent) return@LaunchedEffect
+        val anchor = jumpToUnread
+        if (anchor !is JumpToUnreadState.InWindow || anchor.index <= 0) return@LaunchedEffect
+        val lastIndex = liveEdgeIndex ?: return@LaunchedEffect
+        // Wait for the marker's row to be laid out; the list is not ready before that.
+        if (anchor.index > lastIndex) return@LaunchedEffect
+        openAtFirstUnreadHandled = true
+        lazyListState.animateScrollToItemCenter(anchor.index)
+    }
+
     val latestOnFocusEventRender by rememberUpdatedState(onFocusEventRender)
     LaunchedEffect(focusRequestState) {
         if (focusRequestState is FocusRequestState.Success && focusRequestState.isIndexed && !focusRequestState.rendered) {
