@@ -115,6 +115,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import android.util.Log
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.matrix.rustcomponents.sdk.AuthData
@@ -716,6 +717,24 @@ class RustMatrixClient(
         _isShuttingDown.set(true)
         innerClient.clearCaches(innerSyncService)
         destroy()
+    }
+
+    override suspend fun nukeSearchIndex(): Result<Unit> = withContext(sessionDispatcher) {
+        runCatching {
+            val indexDirectory = File(sessionPaths.fileDirectory, SEARCH_INDEX_DIRECTORY)
+            if (indexDirectory.exists()) {
+                val bytes = indexDirectory.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                Log.i(SEARCH_INDEX_LOG_TAG, "Deleting the message search index at ${indexDirectory.absolutePath} ($bytes bytes)")
+                check(indexDirectory.deleteRecursively()) { "Could not delete the search index directory" }
+                Log.i(SEARCH_INDEX_LOG_TAG, "Search index deleted ($bytes bytes freed)")
+            } else {
+                Log.i(SEARCH_INDEX_LOG_TAG, "No search index to delete at ${indexDirectory.absolutePath}")
+            }
+            // Drop the in-memory client so the next session creation reopens the index from scratch.
+            _isShuttingDown.set(true)
+            destroy()
+            Unit
+        }
     }
 
     override suspend fun logout(userInitiated: Boolean, ignoreSdkError: Boolean) {

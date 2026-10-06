@@ -18,6 +18,11 @@ sealed interface DeveloperSettingsEvent {
     data class MarkAllRoomsAsRead(val needsConfirmation: Boolean) : DeveloperSettingsEvent
     data object DismissMarkAllRoomsAsReadConfirmation : DeveloperSettingsEvent
     data object OpenPushRules : DeveloperSettingsEvent
+    data object SetSearchIndexingEnabled : DeveloperSettingsEvent
+    data object NukeSearchIndex : DeveloperSettingsEvent
+    data object NukeSearchIndexConfirmed : DeveloperSettingsEvent
+    data object DismissNukeSearchIndexConfirmation : DeveloperSettingsEvent
+    data object DismissNukeSearchIndexError : DeveloperSettingsEvent
     data object DismissPushRulesError : DeveloperSettingsEvent
     data class CopyToClipboard(val text: String) : DeveloperSettingsEvent
 }

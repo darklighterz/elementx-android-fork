@@ -21,6 +21,9 @@ data class DeveloperSettingsState(
     val clearCacheAction: AsyncAction<Unit>,
     val markAllRoomsAsReadAction: AsyncAction<Unit>,
     val pushRulesAction: AsyncAction<Unit>,
+    val nukeSearchIndexAction: AsyncAction<Unit>,
+    val isSearchIndexingEnabled: Boolean,
+    val isMessageSearchAvailable: Boolean,
     val isEnterpriseBuild: Boolean,
     val showColorPicker: Boolean,
     val deviceId: DeviceId,
@@ -28,5 +31,6 @@ data class DeveloperSettingsState(
 ) {
     val showLoader = clearCacheAction is AsyncAction.Loading ||
         markAllRoomsAsReadAction is AsyncAction.Loading ||
+        nukeSearchIndexAction is AsyncAction.Loading ||
         pushRulesAction is AsyncAction.Loading
 }

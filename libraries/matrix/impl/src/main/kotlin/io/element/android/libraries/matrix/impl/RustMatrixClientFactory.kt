@@ -235,6 +235,12 @@ class RustMatrixClientFactory(
  */
 internal const val SEARCH_INDEX_DIRECTORY = "search-index"
 
+/**
+ * Tag used for the message search index diagnostics. Uses [android.util.Log] rather than Timber so the
+ * messages are visible through logcat regardless of the in-app logging settings.
+ */
+internal const val SEARCH_INDEX_LOG_TAG = "SearchIndexNuke"
+
 sealed interface ClientBuilderSlidingSync {
     // The proxy will be supplied when restoring the Session.
     data object Restored : ClientBuilderSlidingSync

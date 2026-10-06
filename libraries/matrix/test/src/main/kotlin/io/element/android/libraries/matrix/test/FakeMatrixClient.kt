@@ -108,6 +108,7 @@ class FakeMatrixClient(
     },
     private val getNotJoinedRoomResult: (RoomIdOrAlias, List<String>) -> Result<NotJoinedRoom> = { _, _ -> lambdaError() },
     private val clearCacheLambda: () -> Unit = { lambdaError() },
+    private val nukeSearchIndexResult: () -> Result<Unit> = { Result.success(Unit) },
     private val userIdServerNameLambda: () -> String = { lambdaError() },
     private val getUrlLambda: (String) -> Result<ByteArray> = { lambdaError() },
     private val canDeactivateAccountResult: () -> Boolean = { lambdaError() },
@@ -230,6 +231,10 @@ class FakeMatrixClient(
 
     override suspend fun clearCache() = simulateLongTask {
         clearCacheLambda()
+    }
+
+    override suspend fun nukeSearchIndex(): Result<Unit> = simulateLongTask {
+        nukeSearchIndexResult()
     }
 
     override suspend fun logout(userInitiated: Boolean, ignoreSdkError: Boolean) = simulateLongTask {

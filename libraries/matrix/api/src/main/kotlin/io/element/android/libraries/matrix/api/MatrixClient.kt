@@ -298,6 +298,18 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun clearCache()
 
     /**
+     * Deletes the local message search index, leaving the rest of the session intact, so that the SDK
+     * rebuilds it from scratch the next time the session is created.
+     *
+     * The Rust SDK exposes no way to remove a single entry from the index, so this coarse rebuild is
+     * the only supported way to make the index forget events that have since been redacted.
+     *
+     * Like [clearCache], the client is unusable afterwards and callers are expected to restart the
+     * session.
+     */
+    suspend fun nukeSearchIndex(): Result<Unit>
+
+    /**
      * Logout the user.
      *
      * @param userInitiated if false, the logout came from the HS, no request will be made and the session entry will be kept in the store.

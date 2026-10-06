@@ -25,17 +25,22 @@ import io.element.android.features.preferences.impl.developer.appsettings.AppDev
 import io.element.android.features.preferences.impl.tasks.ClearCacheUseCase
 import io.element.android.features.preferences.impl.tasks.ComputeCacheSizeUseCase
 import io.element.android.features.preferences.impl.tasks.MarkAllRoomsAsRead
+import io.element.android.features.preferences.impl.tasks.NukeSearchIndexUseCase
 import io.element.android.features.preferences.impl.tasks.VacuumStoresUseCase
 import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.androidutils.filesize.FileSizeFormatter
 import io.element.android.libraries.androidutils.toast.ToastHelper
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
+import androidx.compose.runtime.collectAsState
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.architecture.runCatchingUpdatingState
 import io.element.android.libraries.core.data.ByteUnit
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.featureflag.api.FeatureFlags
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.analytics.GetDatabaseSizesUseCase
 import io.element.android.libraries.matrix.api.core.DeviceId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -62,6 +67,9 @@ class DeveloperSettingsPresenter(
     private val databaseSizesUseCase: GetDatabaseSizesUseCase,
     private val fileSizeFormatter: FileSizeFormatter,
     private val markAllRoomsAsRead: MarkAllRoomsAsRead,
+    private val nukeSearchIndexUseCase: NukeSearchIndexUseCase,
+    private val featureFlagService: FeatureFlagService,
+    private val matrixClient: MatrixClient,
     private val buildMeta: BuildMeta,
     private val notificationSettingsService: NotificationSettingsService,
     private val clipboardHelper: ClipboardHelper,
@@ -89,6 +97,11 @@ class DeveloperSettingsPresenter(
         val pushRulesAction = remember {
             mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized)
         }
+        val nukeSearchIndexAction = remember {
+            mutableStateOf<AsyncAction<Unit>>(AsyncAction.Uninitialized)
+        }
+        val isSearchIndexingEnabled by featureFlagService.isFeatureEnabledFlow(FeatureFlags.MessageSearch)
+            .collectAsState(initial = false)
         var showColorPicker by remember {
             mutableStateOf(false)
         }
@@ -103,6 +116,7 @@ class DeveloperSettingsPresenter(
 
         fun handleEvent(event: DeveloperSettingsEvent) {
             when (event) {
+                DeveloperSettingsEvent.NukeSearchIndexConfirmed -> coroutineScope.nukeSearchIndex(nukeSearchIndexAction)
                 DeveloperSettingsEvent.ClearCache -> coroutineScope.clearCache(clearCacheAction)
                 is DeveloperSettingsEvent.ChangeBrandColor -> coroutineScope.launch {
                     showColorPicker = false
@@ -135,6 +149,20 @@ class DeveloperSettingsPresenter(
                 DeveloperSettingsEvent.DismissPushRulesError -> {
                     pushRulesAction.value = AsyncAction.Uninitialized
                 }
+                DeveloperSettingsEvent.SetSearchIndexingEnabled -> {
+                    // The index is only opened when the client is created, so the change has to be
+                    // persisted first and the session recreated for it to take effect.
+                    coroutineScope.applySearchIndexingChange(!isSearchIndexingEnabled, nukeSearchIndexAction)
+                }
+                DeveloperSettingsEvent.NukeSearchIndex -> {
+                    nukeSearchIndexAction.value = AsyncAction.ConfirmingNoParams
+                }
+                DeveloperSettingsEvent.DismissNukeSearchIndexConfirmation -> {
+                    nukeSearchIndexAction.value = AsyncAction.Uninitialized
+                }
+                DeveloperSettingsEvent.DismissNukeSearchIndexError -> {
+                    nukeSearchIndexAction.value = AsyncAction.Uninitialized
+                }
                 is DeveloperSettingsEvent.CopyToClipboard -> {
                     clipboardHelper.copyPlainText(event.text) {
                         toastHelper.show(CommonStrings.common_copied_to_clipboard)
@@ -151,6 +179,9 @@ class DeveloperSettingsPresenter(
             clearCacheAction = clearCacheAction.value,
             markAllRoomsAsReadAction = markAllRoomsAsReadAction.value,
             pushRulesAction = pushRulesAction.value,
+            nukeSearchIndexAction = nukeSearchIndexAction.value,
+            isSearchIndexingEnabled = isSearchIndexingEnabled,
+            isMessageSearchAvailable = matrixClient.isMessageSearchAvailable,
             isEnterpriseBuild = buildMeta.isEnterpriseBuild,
             showColorPicker = showColorPicker,
             deviceId = deviceId,
@@ -183,6 +214,22 @@ class DeveloperSettingsPresenter(
                 }
             }.toImmutableMap()
         }.runCatchingUpdatingState(databaseSizes)
+    }
+
+    private fun CoroutineScope.nukeSearchIndex(nukeSearchIndexAction: MutableState<AsyncAction<Unit>>) = launch {
+        suspend {
+            nukeSearchIndexUseCase().getOrThrow()
+        }.runCatchingUpdatingState(state = nukeSearchIndexAction)
+    }
+
+    private fun CoroutineScope.applySearchIndexingChange(
+        newValue: Boolean,
+        action: MutableState<AsyncAction<Unit>>,
+    ) = launch {
+        suspend {
+            featureFlagService.setFeatureEnabled(FeatureFlags.MessageSearch, newValue)
+            nukeSearchIndexUseCase().getOrThrow()
+        }.runCatchingUpdatingState(state = action)
     }
 
     private fun CoroutineScope.clearCache(clearCacheAction: MutableState<AsyncAction<Unit>>) = launch {

@@ -18,6 +18,7 @@ import io.element.android.features.preferences.impl.developer.appsettings.anAppD
 import io.element.android.features.preferences.impl.tasks.FakeClearCacheUseCase
 import io.element.android.features.preferences.impl.tasks.FakeComputeCacheSizeUseCase
 import io.element.android.features.preferences.impl.tasks.FakeMarkAllRoomsAsRead
+import io.element.android.features.preferences.impl.tasks.NukeSearchIndexUseCase
 import io.element.android.features.preferences.impl.tasks.VacuumStoresUseCase
 import io.element.android.libraries.androidutils.clipboard.ClipboardHelper
 import io.element.android.libraries.androidutils.clipboard.FakeClipboardHelper
@@ -28,6 +29,9 @@ import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.core.data.megaBytes
 import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.featureflag.test.FakeFeatureFlagService
+import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.analytics.GetDatabaseSizesUseCase
 import io.element.android.libraries.matrix.api.analytics.SdkStoreSizes
 import io.element.android.libraries.matrix.api.core.DeviceId
@@ -35,6 +39,7 @@ import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import io.element.android.libraries.matrix.test.A_DEVICE_ID
 import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.libraries.matrix.test.notificationsettings.FakeNotificationSettingsService
 import io.element.android.libraries.ui.strings.CommonStrings
@@ -297,6 +302,11 @@ class DeveloperSettingsPresenterTest {
         vacuumStoresUseCase: VacuumStoresUseCase = VacuumStoresUseCase {},
         databaseSizesUseCase: GetDatabaseSizesUseCase = GetDatabaseSizesUseCase { Result.success(SdkStoreSizes(null, null, null, null)) },
         markAllRoomsAsRead: FakeMarkAllRoomsAsRead = FakeMarkAllRoomsAsRead(),
+        nukeSearchIndexUseCase: NukeSearchIndexUseCase = object : NukeSearchIndexUseCase {
+            override suspend fun invoke(): Result<Unit> = Result.success(Unit)
+        },
+        featureFlagService: FeatureFlagService = FakeFeatureFlagService(),
+        matrixClient: MatrixClient = FakeMatrixClient(),
         buildMeta: BuildMeta = aBuildMeta(),
         notificationSettingsService: NotificationSettingsService = FakeNotificationSettingsService(),
         clipboardHelper: ClipboardHelper = FakeClipboardHelper(),
@@ -314,6 +324,9 @@ class DeveloperSettingsPresenterTest {
             databaseSizesUseCase = databaseSizesUseCase,
             fileSizeFormatter = FakeFileSizeFormatter(),
             markAllRoomsAsRead = markAllRoomsAsRead,
+            nukeSearchIndexUseCase = nukeSearchIndexUseCase,
+            featureFlagService = featureFlagService,
+            matrixClient = matrixClient,
             buildMeta = buildMeta,
             notificationSettingsService = notificationSettingsService,
             clipboardHelper = clipboardHelper,

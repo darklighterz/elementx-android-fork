@@ -65,6 +65,22 @@ fun DeveloperSettingsView(
             onSubmit = { state.eventSink(DeveloperSettingsEvent.DismissPushRulesError) },
         )
     }
+    if (state.nukeSearchIndexAction.isConfirming()) {
+        ConfirmationDialog(
+            title = "Delete the message search index?",
+            content = "The index will be rebuilt from scratch, so search will only find messages received after this point. " +
+                "Use this after deleting messages that had already been indexed.",
+            submitText = stringResource(CommonStrings.action_yes),
+            onSubmitClick = { state.eventSink(DeveloperSettingsEvent.NukeSearchIndexConfirmed) },
+            onDismiss = { state.eventSink(DeveloperSettingsEvent.DismissNukeSearchIndexConfirmation) },
+        )
+    }
+    (state.nukeSearchIndexAction as? AsyncAction.Failure)?.let { failure ->
+        ErrorDialog(
+            content = failure.error.message ?: stringResource(CommonStrings.error_unknown),
+            onSubmit = { state.eventSink(DeveloperSettingsEvent.DismissNukeSearchIndexError) },
+        )
+    }
     BackHandler(
         enabled = !state.showLoader,
         onBack = onBackClick,
@@ -91,6 +107,7 @@ fun DeveloperSettingsView(
             onPushHistoryClick = onPushHistoryClick,
         )
         MarkAllRoomsAsReadCategory(state)
+        MessageSearchCategory(state)
 
         if (state.isEnterpriseBuild) {
             PreferenceCategory(title = "Theme") {
@@ -220,6 +237,50 @@ private fun MarkAllRoomsAsReadCategory(state: DeveloperSettingsState) {
             },
         )
     }
+}
+
+@Composable
+private fun MessageSearchCategory(state: DeveloperSettingsState) {
+    PreferenceCategory(title = "Message search") {
+        ListItem(
+            content = {
+                Text("Index messages locally")
+            },
+            supportingContent = { Text(state.searchIndexingStatus()) },
+            enabled = !state.showLoader,
+            onClick = {
+                state.eventSink(DeveloperSettingsEvent.SetSearchIndexingEnabled)
+            },
+        )
+        ListItem(
+            content = {
+                Text("Delete and rebuild the index")
+            },
+            supportingContent = {
+                Text(
+                    text = """
+                        Deletes the local index and recreates the session so the SDK rebuilds it. Use this after
+                        deleting messages that had already been indexed, since the SDK cannot remove a single
+                        entry on its own. The app restarts to apply this.
+                        """.trimIndent(),
+                    style = ElementTheme.typography.fontBodySmRegular,
+                    color = ElementTheme.colors.textSecondary,
+                )
+            },
+            enabled = !state.showLoader,
+            onClick = {
+                state.eventSink(DeveloperSettingsEvent.NukeSearchIndex)
+            },
+        )
+    }
+}
+
+/** One-line status for the indexing toggle, including the reasons it cannot be changed. */
+private fun DeveloperSettingsState.searchIndexingStatus(): String = when {
+    isSearchIndexingEnabled && !isMessageSearchAvailable ->
+        "On \u2014 the index will be created the next time the session starts"
+    isSearchIndexingEnabled -> "On \u2014 only messages received from now on are indexed"
+    else -> "Off \u2014 the index is deleted, no message text is kept"
 }
 
 @Composable
