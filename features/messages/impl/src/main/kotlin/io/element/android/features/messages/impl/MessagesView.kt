@@ -483,6 +483,7 @@ internal fun RowScope.MessagesMenuActions(
     onThreadsListClick: () -> Unit,
     onSearchClick: () -> Unit,
 ) {
+    Spacer(Modifier.width(8.dp))
     if (displaySearch) {
         Icon(
             modifier = Modifier.clickable(enabled = true, onClick = onSearchClick),

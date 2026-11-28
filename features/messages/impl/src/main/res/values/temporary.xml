@@ -7,6 +7,7 @@
   -->
 
 <resources>
+
     <string name="screen_image_edition_draw">Draw</string>
     <string name="screen_image_edition_save_drawing">Save</string>
     <string name="screen_image_edition_a11y_undo_last_stroke">Undo</string>

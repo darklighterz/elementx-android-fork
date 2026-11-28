@@ -30,6 +30,8 @@
         <domain includeSubdomains="true">home</domain>
         <domain includeSubdomains="true">lan</domain>
         <domain includeSubdomains="true">localdomain</domain>
+        <!-- LAN host running the coffee-plug control API (token-guarded) -->
+        <domain includeSubdomains="false">192.168.0.44</domain>
 
         <!-- Domains below are imported from rustls-platform-verifier 0.2.0 by tools/dependencies/update_rustls_platform_verifier.py -->
         <!-- They are needed to fetch the certificate revocation lists over cleartext -->
