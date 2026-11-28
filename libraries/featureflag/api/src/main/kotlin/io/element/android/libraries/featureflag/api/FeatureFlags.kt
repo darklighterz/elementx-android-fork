@@ -116,6 +116,9 @@ enum class FeatureFlags(
         description = "Allow parsing slash commands in the message composer and perform action.",
         defaultValue = { false },
         isFinished = false,
+        // Exposed in Labs so the command autocomplete can be tried without unlocking Developer
+        // options first; the gateway's own commands are offered there too.
+        isInLabs = true,
     ),
     AutomaticBackPagination(
         key = "feature.automatic_back_pagination",

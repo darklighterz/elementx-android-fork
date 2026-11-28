@@ -65,6 +65,12 @@ class CommandParser(
                     stringProvider.getString(R.string.slash_command_unrecognized, "/")
                 )
             val slashCommand = messageParts.first()
+            // A command the bot owns is not ours to parse or validate: send it verbatim, so the
+            // gateway sees exactly what was typed ("/new", "/stop", "/model sonnet"). Without this
+            // the local parser answers "unrecognized command" and the command never leaves the app.
+            if (HermesCommand.find(slashCommand) != null) {
+                return SlashCommand.SendPlainText(textMessage)
+            }
             getNotSupportedByThreads(isInThreadTimeline, slashCommand)?.let {
                 return SlashCommand.ErrorCommandNotSupportedInThreads(
                     stringProvider.getString(

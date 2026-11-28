@@ -72,6 +72,16 @@ class DefaultSlashCommandService(
                 )
             }
             .toList()
+            // The bot's commands are messages, not local actions, but they belong in the same list:
+            // autocomplete is the only way to discover them from the composer.
+            .plus(HermesCommand.suggestionsFor(text).map {
+                SlashCommandSuggestion(
+                    command = it.command,
+                    parameters = it.parameters,
+                    description = stringProvider.getString(it.description),
+                )
+            })
+            .distinctBy { it.command }
     }
 
     override suspend fun parse(

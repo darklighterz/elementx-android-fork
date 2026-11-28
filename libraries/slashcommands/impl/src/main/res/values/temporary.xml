@@ -44,5 +44,19 @@
     <string name="slash_command_description_leave_room">Leave the current room</string>
     <string name="slash_command_description_upgrade_room">Upgrades a room to a new version</string>
 
+    <string name="slash_command_hermes_new">Hermes: start a fresh conversation</string>
+    <string name="slash_command_hermes_stop">Hermes: stop the running task</string>
+    <string name="slash_command_hermes_model">Hermes: show or change the model</string>
+    <string name="slash_command_hermes_status">Hermes: session, model and cwd status</string>
+    <string name="slash_command_hermes_approve">Hermes: approve a pending command</string>
+    <string name="slash_command_hermes_deny">Hermes: deny a pending command</string>
+    <string name="slash_command_hermes_agents">Hermes: list running agents and tasks</string>
+    <string name="slash_command_hermes_goal">Hermes: set or inspect the standing goal</string>
+    <string name="slash_command_hermes_cron">Hermes: manage scheduled jobs</string>
+    <string name="slash_command_hermes_skills">Hermes: search or install skills</string>
+    <string name="slash_command_hermes_usage">Hermes: token usage for this session</string>
+    <string name="slash_command_hermes_help">Hermes: list every command</string>
+    <string name="slash_command_hermes_sethome">Hermes: make this chat the home channel</string>
+
     <string name="common_spoiler">Spoiler</string>
 </resources>
