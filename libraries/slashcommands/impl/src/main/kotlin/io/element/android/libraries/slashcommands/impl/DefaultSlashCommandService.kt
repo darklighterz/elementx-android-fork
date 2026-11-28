@@ -78,7 +78,8 @@ class DefaultSlashCommandService(
                 SlashCommandSuggestion(
                     command = it.command,
                     parameters = it.parameters,
-                    description = stringProvider.getString(it.description),
+                    // Already a display string: the registry's own description, generated at build time.
+                    description = it.description,
                 )
             })
             .distinctBy { it.command }
