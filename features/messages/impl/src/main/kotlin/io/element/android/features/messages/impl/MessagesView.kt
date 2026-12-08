@@ -256,7 +256,9 @@ fun MessagesView(
                             onRoomDetailsClick = { hidingKeyboard { onRoomDetailsClick() } },
                             menuActions = {
                                 MessagesMenuActions(
-                                    displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
+                                    // Always offered while the Threads feature is on: an entry point that appears only once a
+                                    // thread exists is how threads become unfindable in the first place.
+                                    displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread,
                                     displaySearch = state.isMessageSearchEnabled,
                                     roomCallState = state.roomCallState,
                                     onJoinCallClick = onJoinCallClick,

@@ -7,7 +7,9 @@
 
 package io.element.android.features.messages.impl.threads.list
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,8 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -39,18 +43,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.R
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.components.avatar.AvatarType
 import io.element.android.libraries.designsystem.components.button.BackButton
+import io.element.android.libraries.designsystem.components.dialogs.TextFieldDialog
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
 import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
@@ -135,28 +142,199 @@ fun ThreadsListView(
             )
         }
     ) { padding ->
-        val lazyListState = rememberLazyListState()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = padding + lazyColumnContentPadding,
-            state = lazyListState,
-        ) {
-            itemsIndexed(state.threads, key = { _, row -> row.item.threadId }) { index, row ->
-                ThreadListItemRow(
-                    threadItem = row,
-                    onClick = onThreadClick,
-                )
+        if (state.isEmpty) {
+            EmptyThreadsList(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(32.dp),
+            )
+        } else {
+            val lazyListState = rememberLazyListState()
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding + lazyColumnContentPadding,
+                state = lazyListState,
+            ) {
+                itemsIndexed(state.threads, key = { _, row -> row.item.threadId }) { index, row ->
+                    ThreadListItemRow(
+                        threadItem = row,
+                        onClick = onThreadClick,
+                        onLongClick = { state.eventSink(ThreadsListEvent.ShowActions(row.item.threadId)) },
+                    )
 
-                if (index < state.threads.size - 1) {
-                    HorizontalDivider()
+                    if (index < state.threads.size - 1) {
+                        HorizontalDivider()
+                    }
                 }
+                if (state.archivedThreads.isNotEmpty()) {
+                    item(key = "archived-header") {
+                        ArchivedHeader(
+                            count = state.archivedThreads.size,
+                            isExpanded = state.showArchived,
+                            onClick = { state.eventSink(ThreadsListEvent.ToggleShowArchived) },
+                        )
+                    }
+                    if (state.showArchived) {
+                        items(state.archivedThreads, key = { it.item.threadId }) { row ->
+                            ThreadListItemRow(
+                                threadItem = row,
+                                onClick = onThreadClick,
+                                onLongClick = { state.eventSink(ThreadsListEvent.ShowActions(row.item.threadId)) },
+                            )
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+
+            ScrollHelper(lazyListState) {
+                state.eventSink(ThreadsListEvent.Paginate)
             }
         }
 
-        ScrollHelper(lazyListState) {
-            state.eventSink(ThreadsListEvent.Paginate)
-        }
+        ThreadActionsSheet(state)
+        RenameThreadDialog(state)
     }
+}
+
+@Composable
+private fun EmptyThreadsList(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            modifier = Modifier.size(48.dp),
+            imageVector = CompoundIcons.ThreadsSolid(),
+            contentDescription = null,
+            tint = ElementTheme.colors.iconSecondary,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.screen_threads_list_empty_title),
+            style = ElementTheme.typography.fontBodyLgMedium,
+            color = ElementTheme.colors.textPrimary,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.screen_threads_list_empty_subtitle),
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun ArchivedHeader(
+    count: Int,
+    isExpanded: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(R.string.screen_threads_list_archived_header, count),
+            style = ElementTheme.typography.fontBodyLgMedium,
+            color = ElementTheme.colors.textPrimary,
+        )
+        Text(
+            text = if (isExpanded) {
+                stringResource(R.string.screen_threads_list_hide_archived)
+            } else {
+                stringResource(R.string.screen_threads_list_show_archived)
+            },
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textActionAccent,
+        )
+    }
+}
+
+/**
+ * Per-thread actions. Deliberately on the row rather than inside the thread: the list is the surface this
+ * feature is about, and a name is only useful where the names are listed.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThreadActionsSheet(state: ThreadsListState) {
+    val threadId = state.actionsThreadId ?: return
+    val row = (state.threads + state.archivedThreads).firstOrNull { it.item.threadId == threadId } ?: return
+    ModalBottomSheet(
+        onDismissRequest = { state.eventSink(ThreadsListEvent.DismissActions) },
+        scrollable = false,
+    ) {
+        ThreadActionRow(
+            icon = { Icon(imageVector = CompoundIcons.Edit(), contentDescription = null) },
+            text = stringResource(R.string.screen_threads_list_action_rename),
+            onClick = { state.eventSink(ThreadsListEvent.StartRename(threadId)) },
+        )
+        ThreadActionRow(
+            icon = {
+                Icon(
+                    imageVector = if (row.isPinned) CompoundIcons.PinSolid() else CompoundIcons.Pin(),
+                    contentDescription = null,
+                )
+            },
+            text = if (row.isPinned) {
+                stringResource(R.string.screen_threads_list_action_unpin)
+            } else {
+                stringResource(R.string.screen_threads_list_action_pin)
+            },
+            onClick = { state.eventSink(ThreadsListEvent.TogglePin(threadId)) },
+        )
+        ThreadActionRow(
+            icon = null,
+            text = if (row.isArchived) {
+                stringResource(R.string.screen_threads_list_action_unarchive)
+            } else {
+                stringResource(R.string.screen_threads_list_action_archive)
+            },
+            onClick = { state.eventSink(ThreadsListEvent.ToggleArchive(threadId)) },
+        )
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun ThreadActionRow(
+    icon: (@Composable () -> Unit)?,
+    text: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        icon?.invoke()
+        Text(
+            text = text,
+            style = ElementTheme.typography.fontBodyLgRegular,
+            color = ElementTheme.colors.textPrimary,
+        )
+    }
+}
+
+@Composable
+private fun RenameThreadDialog(state: ThreadsListState) {
+    val threadId = state.renamingThreadId ?: return
+    TextFieldDialog(
+        title = stringResource(R.string.screen_threads_list_rename_title),
+        value = state.renamingTitle,
+        placeholder = stringResource(R.string.screen_threads_list_rename_placeholder),
+        onSubmit = { title -> state.eventSink(ThreadsListEvent.ConfirmRename(threadId, title)) },
+        onDismissRequest = { state.eventSink(ThreadsListEvent.CancelRename) },
+    )
 }
 
 @Composable
@@ -182,24 +360,30 @@ private fun ScrollHelper(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ThreadListItemRow(
     threadItem: ThreadListRowItem,
     onClick: (ThreadId) -> Unit,
+    onLongClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
-            .clickable { onClick(threadItem.item.threadId) }
+            .combinedClickable(
+                onClick = { onClick(threadItem.item.threadId) },
+                onLongClick = onLongClick,
+            )
             .fillMaxWidth()
             .padding(top = 4.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
     ) {
         val rootEvent = threadItem.item.rootEvent
         val senderProfile = rootEvent.senderProfile
+        val senderName = senderProfile.getDisambiguatedDisplayName(rootEvent.senderId)
         Avatar(
             modifier = Modifier.align(Alignment.CenterVertically),
             avatarData = AvatarData(
                 id = rootEvent.senderId.value,
-                name = senderProfile.getDisambiguatedDisplayName(rootEvent.senderId),
+                name = senderName,
                 url = senderProfile.getAvatarUrl(),
                 size = AvatarSize.ThreadsListItem,
             ),
@@ -221,18 +405,32 @@ private fun ThreadListItemRow(
             ) {
                 Text(
                     modifier = Modifier.weight(1f),
-                    text = senderProfile.getDisambiguatedDisplayName(rootEvent.senderId),
+                    // A named thread is titled by its name; otherwise by its sender, as before.
+                    text = threadItem.title ?: senderName,
                     style = ElementTheme.typography.fontBodyLgMedium,
                     color = ElementTheme.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                Text(
-                    text = threadItem.formattedTimestamp,
-                    style = ElementTheme.typography.fontBodySmRegular,
-                    color = if (hasUnreadNotifications || hasMentions) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (threadItem.isPinned) {
+                        Icon(
+                            modifier = Modifier.size(14.dp),
+                            imageVector = CompoundIcons.PinSolid(),
+                            contentDescription = stringResource(R.string.screen_threads_list_a11y_pinned),
+                            tint = ElementTheme.colors.textSecondary,
+                        )
+                    }
+                    Text(
+                        text = threadItem.formattedTimestamp,
+                        style = ElementTheme.typography.fontBodySmRegular,
+                        color = if (hasUnreadNotifications || hasMentions) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -244,10 +442,14 @@ private fun ThreadListItemRow(
             ) {
                 Text(
                     modifier = Modifier.weight(1f),
-                    text = threadItem.rootEventText.orEmpty(),
+                    text = if (threadItem.title != null) {
+                        threadItem.rootEventText?.let { "$senderName: $it" } ?: senderName
+                    } else {
+                        threadItem.rootEventText.orEmpty()
+                    },
                     style = ElementTheme.typography.fontBodyMdRegular,
                     color = ElementTheme.colors.textSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
 
@@ -331,7 +533,43 @@ internal fun ThreadsListViewPreview() {
                 roomName = ROOM_NAME,
                 roomAvatarUrl = null,
                 heroes = persistentListOf(),
-                threads = List(10) { aThreadListRowItem(threadId = ThreadId("\$thread-$it")) }.toImmutableList(),
+                threads = listOf(
+                    aThreadListRowItem(threadId = ThreadId("\$thread-1"), title = "Ring twin — GATT mapping", isPinned = true),
+                    aThreadListRowItem(threadId = ThreadId("\$thread-2"), title = "Coffer: Dstl scoping"),
+                    aThreadListRowItem(threadId = ThreadId("\$thread-3")),
+                ).toImmutableList(),
+                archivedThreads = listOf(
+                    aThreadListRowItem(threadId = ThreadId("\$thread-4"), title = "Old session"),
+                ).toImmutableList(),
+                showArchived = false,
+                actionsThreadId = null,
+                renamingThreadId = null,
+                renamingTitle = "",
+                isRoomTombstoned = false,
+                eventSink = {},
+            ),
+            onThreadClick = {},
+            onBackClick = {},
+        )
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun ThreadsListViewEmptyPreview() {
+    ElementPreview {
+        ThreadsListView(
+            state = ThreadsListState(
+                roomId = RoomId("!room-id:server"),
+                roomName = ROOM_NAME,
+                roomAvatarUrl = null,
+                heroes = persistentListOf(),
+                threads = persistentListOf(),
+                archivedThreads = persistentListOf(),
+                showArchived = false,
+                actionsThreadId = null,
+                renamingThreadId = null,
+                renamingTitle = "",
                 isRoomTombstoned = false,
                 eventSink = {},
             ),
@@ -348,6 +586,7 @@ internal fun ThreadListItemRowPreview() {
         ThreadListItemRow(
             threadItem = aThreadListRowItem(),
             onClick = {},
+            onLongClick = {},
         )
     }
 }
@@ -360,6 +599,10 @@ fun aThreadListRowItem(
     rootEventText: String? = "Hello world!",
     latestEventText: String? = "Hello again!",
     formattedTimestamp: String = "12:34",
+    latestTimestamp: Long = 0L,
+    title: String? = null,
+    isPinned: Boolean = false,
+    isArchived: Boolean = false,
 ) = ThreadListRowItem(
     item = aThreadListItem(
         threadId = threadId,
@@ -370,6 +613,10 @@ fun aThreadListRowItem(
     rootEventText = rootEventText,
     latestEventText = latestEventText,
     formattedTimestamp = formattedTimestamp,
+    latestTimestamp = latestTimestamp,
+    title = title,
+    isPinned = isPinned,
+    isArchived = isArchived,
 )
 
 fun aThreadListItem(

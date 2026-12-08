@@ -27,4 +27,19 @@
     <string name="screen_room_search_title">"Search in this room"</string>
     <string name="screen_room_search_placeholder">"Search messages"</string>
     <string name="screen_room_search_no_results">"No messages found"</string>
+
+    <!-- Thread list: client-side naming/pinning, because a Matrix thread has no name of its own. -->
+    <string name="screen_threads_list_empty_title">No threads yet</string>
+    <string name="screen_threads_list_empty_subtitle">Start one with “Reply in thread” on any message, then name it here so it survives the noise.</string>
+    <string name="screen_threads_list_archived_header">Archived (%1$d)</string>
+    <string name="screen_threads_list_show_archived">Show</string>
+    <string name="screen_threads_list_hide_archived">Hide</string>
+    <string name="screen_threads_list_action_rename">Rename</string>
+    <string name="screen_threads_list_action_pin">Pin to top</string>
+    <string name="screen_threads_list_action_unpin">Unpin</string>
+    <string name="screen_threads_list_action_archive">Archive</string>
+    <string name="screen_threads_list_action_unarchive">Restore</string>
+    <string name="screen_threads_list_a11y_pinned">Pinned</string>
+    <string name="screen_threads_list_rename_title">Name this thread</string>
+    <string name="screen_threads_list_rename_placeholder">e.g. Ring twin — GATT mapping</string>
 </resources>
