@@ -7,6 +7,21 @@
 
 package io.element.android.features.messages.impl.threads.list
 
+import io.element.android.libraries.matrix.api.core.ThreadId
+
 sealed interface ThreadsListEvent {
     data object Paginate : ThreadsListEvent
+
+    /** Open the per-thread action sheet (rename / pin / archive). */
+    data class ShowActions(val threadId: ThreadId) : ThreadsListEvent
+    data object DismissActions : ThreadsListEvent
+
+    /** Open the rename dialog for this thread, prefilled with its current title. */
+    data class StartRename(val threadId: ThreadId) : ThreadsListEvent
+    data class ConfirmRename(val threadId: ThreadId, val title: String) : ThreadsListEvent
+    data object CancelRename : ThreadsListEvent
+
+    data class TogglePin(val threadId: ThreadId) : ThreadsListEvent
+    data class ToggleArchive(val threadId: ThreadId) : ThreadsListEvent
+    data object ToggleShowArchived : ThreadsListEvent
 }

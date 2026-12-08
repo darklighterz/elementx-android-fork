@@ -15,6 +15,7 @@ import io.element.android.features.messages.impl.threads.list.ThreadsListPresent
 import io.element.android.features.messages.impl.threads.list.aThreadListItem
 import io.element.android.libraries.dateformatter.test.FakeDateFormatter
 import io.element.android.libraries.matrix.test.AN_AVATAR_URL
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
@@ -66,6 +67,11 @@ class ThreadsListPresenterTest {
     ): ThreadsListPresenter {
         return ThreadsListPresenter(
             room = room,
+            matrixClient = FakeMatrixClient(
+                // No stored thread metadata in the default fixture: the list must work without it.
+                getAccountDataLambda = { Result.success(null) },
+                setAccountDataLambda = { _, _ -> Result.success(Unit) },
+            ),
             timelineItemContentFactory = aTimelineItemContentFactory(),
             messageSummaryFormatter = FakeMessageSummaryFormatter(),
             dateFormatter = FakeDateFormatter(),

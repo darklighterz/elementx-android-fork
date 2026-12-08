@@ -9,6 +9,7 @@ package io.element.android.features.messages.impl.threads.list
 
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import kotlinx.collections.immutable.ImmutableList
 
 data class ThreadsListState(
@@ -17,6 +18,18 @@ data class ThreadsListState(
     val roomAvatarUrl: String?,
     val isRoomTombstoned: Boolean,
     val heroes: ImmutableList<AvatarData>,
+    /** Active threads: pinned first, then most recently active. */
     val threads: ImmutableList<ThreadListRowItem>,
+    /** Archived threads, collapsed behind a section header unless [showArchived]. */
+    val archivedThreads: ImmutableList<ThreadListRowItem>,
+    val showArchived: Boolean,
+    /** Thread whose action sheet is open, if any. */
+    val actionsThreadId: ThreadId?,
+    /** Thread whose rename dialog is open, if any. */
+    val renamingThreadId: ThreadId?,
+    /** Current title of [renamingThreadId], used to prefill the dialog. */
+    val renamingTitle: String,
     val eventSink: (ThreadsListEvent) -> Unit,
-)
+) {
+    val isEmpty: Boolean get() = threads.isEmpty() && archivedThreads.isEmpty()
+}

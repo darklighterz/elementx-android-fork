@@ -8,12 +8,15 @@
 package io.element.android.features.messages.impl.threads.list
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemContentFactory
 import io.element.android.features.messages.impl.utils.messagesummary.MessageSummaryFormatter
@@ -21,6 +24,8 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
 import io.element.android.libraries.matrix.ui.model.getAvatarData
@@ -30,9 +35,17 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
+/**
+ * Presents the thread list of a room as a durable index rather than a recency feed.
+ *
+ * Names, pins and the archive flag come from client-side account data (see [ThreadMetadataStore]) because
+ * the Matrix protocol gives a thread no name of its own; without that, a row is titled by the first line of
+ * its root message and cannot be found again once the room moves on.
+ */
 @Inject
 class ThreadsListPresenter(
     private val room: JoinedRoom,
+    private val matrixClient: MatrixClient,
     private val timelineItemContentFactory: TimelineItemContentFactory,
     private val messageSummaryFormatter: MessageSummaryFormatter,
     private val dateFormatter: DateFormatter,
@@ -41,8 +54,22 @@ class ThreadsListPresenter(
     override fun present(): ThreadsListState {
         val coroutineScope = rememberCoroutineScope()
         val threadsListService = room.threadsListService
+        val roomId = room.roomId
 
-        val threads by produceState(initialValue = persistentListOf(), key1 = threadsListService) {
+        var metadata by remember { mutableStateOf<ThreadMetadataMap>(emptyMap()) }
+        var showArchived by remember { mutableStateOf(false) }
+        var actionsThreadId by remember { mutableStateOf<ThreadId?>(null) }
+        var renamingThreadId by remember { mutableStateOf<ThreadId?>(null) }
+
+        LaunchedEffect(matrixClient, roomId) {
+            metadata = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE)
+                .onFailure { Timber.w(it, "Failed to read thread metadata") }
+                .getOrNull()
+                ?.let { ThreadMetadataStore.parse(it, roomId.value) }
+                ?: emptyMap()
+        }
+
+        val rows by produceState(initialValue = persistentListOf(), key1 = threadsListService) {
             threadsListService.subscribeToItemUpdates()
                 .onStart { threadsListService.paginate() }
                 .collect { items ->
@@ -70,8 +97,10 @@ class ThreadsListPresenter(
                         }
                         val latestEventText = latestTimelineEvent?.let { messageSummaryFormatter.format(it) }
 
+                        val latestTimestamp = item.latestEvent?.timestamp ?: item.rootEvent.timestamp
+
                         val formattedTimestamp = dateFormatter.format(
-                            timestamp = item.latestEvent?.timestamp ?: item.rootEvent.timestamp,
+                            timestamp = latestTimestamp,
                             mode = DateFormatterMode.TimeOrDate,
                             useRelative = true,
                         )
@@ -81,6 +110,7 @@ class ThreadsListPresenter(
                             rootEventText = rootEventText,
                             latestEventText = latestEventText,
                             formattedTimestamp = formattedTimestamp,
+                            latestTimestamp = latestTimestamp,
                         )
                     }.toImmutableList()
                 }
@@ -101,6 +131,30 @@ class ThreadsListPresenter(
             derivedStateOf { roomInfo.heroes.map { it.getAvatarData(AvatarSize.CurrentUserTopBar) }.toImmutableList() }
         }
 
+        // Merge the client-side metadata in, then split into the two sections the list renders.
+        val sections = remember(rows, metadata) {
+            rows.map { row ->
+                val threadMetadata = metadata[row.item.threadId] ?: ThreadMetadata()
+                row.copy(
+                    title = threadMetadata.title,
+                    isPinned = threadMetadata.isPinned,
+                    isArchived = threadMetadata.isArchived,
+                )
+            }.splitForDisplay()
+        }
+
+        fun saveMetadata(updated: ThreadMetadataMap) {
+            metadata = updated
+            coroutineScope.launch {
+                // Read-modify-write so rooms written by another instance of the app are preserved.
+                val current = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE).getOrNull()
+                matrixClient.setAccountData(
+                    eventType = THREAD_METADATA_EVENT_TYPE,
+                    content = ThreadMetadataStore.update(current, roomId.value, updated),
+                ).onFailure { Timber.w(it, "Failed to save thread metadata") }
+            }
+        }
+
         fun handleEvent(event: ThreadsListEvent) {
             when (event) {
                 ThreadsListEvent.Paginate -> if ((paginationStatus as? ThreadListPaginationStatus.Idle)?.hasMoreToLoad == true) {
@@ -112,13 +166,38 @@ class ThreadsListPresenter(
                 } else {
                     Timber.d("Not paginating, current status: $paginationStatus")
                 }
+                is ThreadsListEvent.ShowActions -> actionsThreadId = event.threadId
+                ThreadsListEvent.DismissActions -> actionsThreadId = null
+                is ThreadsListEvent.StartRename -> {
+                    actionsThreadId = null
+                    renamingThreadId = event.threadId
+                }
+                ThreadsListEvent.CancelRename -> renamingThreadId = null
+                is ThreadsListEvent.ConfirmRename -> {
+                    renamingThreadId = null
+                    saveMetadata(metadata.withTitle(event.threadId, event.title))
+                }
+                is ThreadsListEvent.TogglePin -> {
+                    actionsThreadId = null
+                    saveMetadata(metadata.togglePinned(event.threadId))
+                }
+                is ThreadsListEvent.ToggleArchive -> {
+                    actionsThreadId = null
+                    saveMetadata(metadata.toggleArchived(event.threadId))
+                }
+                ThreadsListEvent.ToggleShowArchived -> showArchived = !showArchived
             }
         }
 
         return ThreadsListState(
-            threads = threads,
-            roomId = room.roomId,
-            roomName = roomInfo.name ?: room.roomId.value,
+            threads = sections.active.toImmutableList(),
+            archivedThreads = sections.archived.toImmutableList(),
+            showArchived = showArchived,
+            actionsThreadId = actionsThreadId,
+            renamingThreadId = renamingThreadId,
+            renamingTitle = renamingThreadId?.let { metadata[it]?.title }.orEmpty(),
+            roomId = roomId,
+            roomName = roomInfo.name ?: roomId.value,
             roomAvatarUrl = roomInfo.avatarUrl,
             isRoomTombstoned = roomInfo.successorRoom != null,
             heroes = heroes,

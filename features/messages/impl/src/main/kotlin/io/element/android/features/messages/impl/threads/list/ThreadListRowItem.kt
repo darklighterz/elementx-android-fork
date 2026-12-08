@@ -14,4 +14,13 @@ data class ThreadListRowItem(
     val rootEventText: String?,
     val latestEventText: String?,
     val formattedTimestamp: String,
-)
+    /** Timestamp of the newest event in the thread, used for ordering the list. */
+    val latestTimestamp: Long = 0L,
+    /** User-given name for this thread, or null to fall back to the root message text. */
+    val title: String? = null,
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+) {
+    /** What the row shows as its headline. */
+    val headline: String? get() = title ?: rootEventText
+}
