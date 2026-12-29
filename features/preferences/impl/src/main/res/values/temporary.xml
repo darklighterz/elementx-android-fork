@@ -9,4 +9,18 @@
     <string name="screen_labs_slash_commands_description">"Typing / in the composer offers the commands the app and the Hermes bot understand, and runs them on send."</string>
     <string name="screen_labs_jump_to_unread">"Open rooms at the first unread message"</string>
     <string name="screen_labs_jump_to_unread_description">"Rooms open at the first message you have not read, instead of the newest one, and a button is shown to return there."</string>
+    <!-- App updates (LAN) -->
+    <string name="elementx_update_host" translatable="false">192.168.8.175:8899</string>
+    <string name="screen_updates_title">App updates</string>
+    <string name="screen_updates_this_build">This build %1$s</string>
+    <string name="screen_updates_host">Update host (address:port)</string>
+    <string name="screen_updates_check">Check host</string>
+    <string name="screen_updates_served">Host serves %1$s (built %2$s, %3$d MB)</string>
+    <string name="screen_updates_up_to_date">This is the build the host serves (%1$s)</string>
+    <string name="screen_updates_download">Download and verify</string>
+    <string name="screen_updates_downloaded">Downloaded and verified. Ready to install.</string>
+    <string name="screen_updates_allow_install">Android needs this app to be allowed to install updates.</string>
+    <string name="screen_updates_install">Install</string>
+    <string name="screen_updates_open_settings">Allow installing updates</string>
+    <string name="screen_about_app_updates">App updates</string>
 </resources>

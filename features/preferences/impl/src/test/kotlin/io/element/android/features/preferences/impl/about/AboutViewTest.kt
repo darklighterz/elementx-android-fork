@@ -64,6 +64,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setAboutView(
     state: AboutState,
     onElementLegalClick: (ElementLegal) -> Unit = EnsureNeverCalledWithParam(),
     onOpenSourceLicensesClick: () -> Unit = EnsureNeverCalled(),
+    onUpdatesClick: () -> Unit = EnsureNeverCalled(),
     onBackClick: () -> Unit = EnsureNeverCalled(),
 ) {
     setContent {
@@ -71,6 +72,7 @@ private fun AndroidComposeUiTest<ComponentActivity>.setAboutView(
             state = state,
             onElementLegalClick = onElementLegalClick,
             onOpenSourceLicensesClick = onOpenSourceLicensesClick,
+            onUpdatesClick = onUpdatesClick,
             onBackClick = onBackClick,
         )
     }

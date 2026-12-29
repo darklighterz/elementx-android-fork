@@ -32,6 +32,7 @@ class AboutNode(
 ) : Node(buildContext, plugins = plugins) {
     interface Callback : Plugin {
         fun navigateToOssLicenses()
+        fun navigateToUpdates()
     }
 
     private val callback: Callback = callback()
@@ -56,6 +57,7 @@ class AboutNode(
                 onElementLegalClick(activity, isDark, elementLegal)
             },
             onOpenSourceLicensesClick = callback::navigateToOssLicenses,
+            onUpdatesClick = callback::navigateToUpdates,
             modifier = modifier
         )
     }

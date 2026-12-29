@@ -26,6 +26,7 @@ import io.element.android.features.lockscreen.api.LockScreenEntryPoint
 import io.element.android.features.logout.api.LogoutEntryPoint
 import io.element.android.features.preferences.api.PreferencesEntryPoint
 import io.element.android.features.preferences.impl.about.AboutNode
+import io.element.android.features.preferences.impl.updates.UpdatesNode
 import io.element.android.features.preferences.impl.analytics.AnalyticsSettingsNode
 import io.element.android.features.preferences.impl.blockedusers.BlockedUsersNode
 import io.element.android.features.preferences.impl.developer.DeveloperSettingsNode
@@ -93,6 +94,10 @@ class PreferencesFlowNode(
 
         @Parcelize
         data object About : NavTarget
+
+        /** App updates over the LAN (Settings -> About -> App updates). */
+        @Parcelize
+        data object Updates : NavTarget
 
         @Parcelize
         data object NotificationSettings : NavTarget
@@ -247,8 +252,15 @@ class PreferencesFlowNode(
                     override fun navigateToOssLicenses() {
                         backstack.push(NavTarget.OssLicenses)
                     }
+
+                    override fun navigateToUpdates() {
+                        backstack.push(NavTarget.Updates)
+                    }
                 }
                 createNode<AboutNode>(buildContext, listOf(callback))
+            }
+            NavTarget.Updates -> {
+                createNode<UpdatesNode>(buildContext)
             }
             NavTarget.AnalyticsSettings -> {
                 createNode<AnalyticsSettingsNode>(buildContext)

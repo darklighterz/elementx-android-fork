@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.designsystem.components.preferences.PreferencePage
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
@@ -24,6 +25,7 @@ fun AboutView(
     state: AboutState,
     onElementLegalClick: (ElementLegal) -> Unit,
     onOpenSourceLicensesClick: () -> Unit,
+    onUpdatesClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -32,6 +34,12 @@ fun AboutView(
         onBackClick = onBackClick,
         title = stringResource(id = CommonStrings.common_about)
     ) {
+        ListItem(
+            content = {
+                Text(stringResource(id = R.string.screen_about_app_updates))
+            },
+            onClick = onUpdatesClick,
+        )
         state.elementLegals.forEach { elementLegal ->
             ListItem(
                 content = {
@@ -56,6 +64,7 @@ internal fun AboutViewPreview(@PreviewParameter(AboutStatePreviewParam::class) s
         state = state,
         onElementLegalClick = {},
         onOpenSourceLicensesClick = {},
+        onUpdatesClick = {},
         onBackClick = {},
     )
 }
