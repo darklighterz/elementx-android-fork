@@ -42,4 +42,8 @@
     <string name="screen_threads_list_a11y_pinned">Pinned</string>
     <string name="screen_threads_list_rename_title">Name this thread</string>
     <string name="screen_threads_list_rename_placeholder">e.g. Ring twin — GATT mapping</string>
+    <string name="screen_threads_list_search_title">Search threads</string>
+    <string name="screen_threads_list_search_close">Close search</string>
+    <string name="screen_threads_list_search_hint">Search threads</string>
+    <string name="screen_threads_list_search_no_results">No thread matches “%1$s”</string>
 </resources>

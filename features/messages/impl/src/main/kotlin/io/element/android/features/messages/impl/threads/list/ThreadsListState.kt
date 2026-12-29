@@ -20,6 +20,9 @@ data class ThreadsListState(
     val heroes: ImmutableList<AvatarData>,
     /** Active threads: pinned first, then most recently active. */
     val threads: ImmutableList<ThreadListRowItem>,
+    /** Whether the thread finder field is open; rows are filtered by [searchQuery] while it is. */
+    val isSearchActive: Boolean = false,
+    val searchQuery: String = "",
     /** Archived threads, collapsed behind a section header unless [showArchived]. */
     val archivedThreads: ImmutableList<ThreadListRowItem>,
     val showArchived: Boolean,
@@ -31,5 +34,10 @@ data class ThreadsListState(
     val renamingTitle: String,
     val eventSink: (ThreadsListEvent) -> Unit,
 ) {
-    val isEmpty: Boolean get() = threads.isEmpty() && archivedThreads.isEmpty()
+    /** True only when the room has no threads at all — a search with no matches is not an empty room. */
+    val isEmpty: Boolean get() = threads.isEmpty() && archivedThreads.isEmpty() && !isSearchActive
+
+    /** True when a search is active, has a query, and matched nothing. */
+    val hasNoSearchResults: Boolean
+        get() = isSearchActive && searchQuery.isNotBlank() && threads.isEmpty() && archivedThreads.isEmpty()
 }

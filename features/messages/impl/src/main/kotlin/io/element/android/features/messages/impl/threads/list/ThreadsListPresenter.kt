@@ -60,6 +60,8 @@ class ThreadsListPresenter(
         var showArchived by remember { mutableStateOf(false) }
         var actionsThreadId by remember { mutableStateOf<ThreadId?>(null) }
         var renamingThreadId by remember { mutableStateOf<ThreadId?>(null) }
+        var isSearchActive by remember { mutableStateOf(false) }
+        var searchQuery by remember { mutableStateOf("") }
 
         LaunchedEffect(threadMetadataRepository, roomId) {
             metadata = threadMetadataRepository.read(roomId)
@@ -128,7 +130,7 @@ class ThreadsListPresenter(
         }
 
         // Merge the client-side metadata in, then split into the two sections the list renders.
-        val sections = remember(rows, metadata) {
+        val allSections = remember(rows, metadata) {
             rows.map { row ->
                 val threadMetadata = metadata[row.item.threadId] ?: ThreadMetadata()
                 row.copy(
@@ -137,6 +139,20 @@ class ThreadsListPresenter(
                     isArchived = threadMetadata.isArchived,
                 )
             }.splitForDisplay()
+        }
+
+        // The finder filters the split sections (pinned ordering is preserved), matching the name,
+        // the root text and the last reply.
+        val sections = remember(allSections, searchQuery, isSearchActive) {
+            val query = searchQuery.trim()
+            if (!isSearchActive || query.isEmpty()) {
+                allSections
+            } else {
+                ThreadSections(
+                    active = allSections.active.filter { it.matches(query) },
+                    archived = allSections.archived.filter { it.matches(query) },
+                )
+            }
         }
 
         fun saveMetadata(updated: ThreadMetadataMap) {
@@ -178,6 +194,24 @@ class ThreadsListPresenter(
                     saveMetadata(metadata.toggleArchived(event.threadId))
                 }
                 ThreadsListEvent.ToggleShowArchived -> showArchived = !showArchived
+                ThreadsListEvent.ToggleSearch -> {
+                    isSearchActive = !isSearchActive
+                    if (!isSearchActive) searchQuery = ""
+                    if (isSearchActive) {
+                        coroutineScope.launch {
+                            // The finder should cover the whole room, not only the pages scrolled
+                            // so far: drain up to 10 pages (each paginate is an FFI round trip).
+                            var pages = 0
+                            while (pages < 10) {
+                                val idle = paginationStatus as? ThreadListPaginationStatus.Idle ?: break
+                                if (!idle.hasMoreToLoad) break
+                                if (threadsListService.paginate().isFailure) break
+                                pages++
+                            }
+                        }
+                    }
+                }
+                is ThreadsListEvent.SearchQueryChange -> searchQuery = event.query
             }
         }
 
@@ -185,6 +219,8 @@ class ThreadsListPresenter(
             threads = sections.active.toImmutableList(),
             archivedThreads = sections.archived.toImmutableList(),
             showArchived = showArchived,
+            isSearchActive = isSearchActive,
+            searchQuery = searchQuery,
             actionsThreadId = actionsThreadId,
             renamingThreadId = renamingThreadId,
             renamingTitle = renamingThreadId?.let { metadata[it]?.title }.orEmpty(),

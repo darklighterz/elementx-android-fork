@@ -23,4 +23,11 @@ data class ThreadListRowItem(
 ) {
     /** What the row shows as its headline. */
     val headline: String? get() = title ?: rootEventText
+
+    /** Whether the thread finder should show this row for [query]: name, root text or last reply. */
+    fun matches(query: String): Boolean {
+        return headline?.contains(query, ignoreCase = true) == true ||
+            rootEventText?.contains(query, ignoreCase = true) == true ||
+            latestEventText?.contains(query, ignoreCase = true) == true
+    }
 }

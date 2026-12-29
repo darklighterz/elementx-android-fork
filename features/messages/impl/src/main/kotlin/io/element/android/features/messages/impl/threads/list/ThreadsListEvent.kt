@@ -22,6 +22,10 @@ sealed interface ThreadsListEvent {
     data object CancelRename : ThreadsListEvent
 
     data class TogglePin(val threadId: ThreadId) : ThreadsListEvent
+
+    /** Open or close the thread finder. Opening drains pages so the filter covers the whole list. */
+    data object ToggleSearch : ThreadsListEvent
+    data class SearchQueryChange(val query: String) : ThreadsListEvent
     data class ToggleArchive(val threadId: ThreadId) : ThreadsListEvent
     data object ToggleShowArchived : ThreadsListEvent
 }

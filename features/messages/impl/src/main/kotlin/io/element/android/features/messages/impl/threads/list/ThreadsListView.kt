@@ -55,7 +55,9 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
 import io.element.android.libraries.designsystem.preview.USER_NAME_ALICE
+import io.element.android.libraries.designsystem.theme.components.FilledTextField
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
+import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
 import io.element.android.libraries.designsystem.theme.components.Scaffold
@@ -138,22 +140,62 @@ fun ThreadsListView(
                 navigationIcon = {
                     BackButton(onBackClick)
                 },
+                actions = {
+                    if (state.isSearchActive || !state.isEmpty) {
+                        IconButton(
+                            onClick = { state.eventSink(ThreadsListEvent.ToggleSearch) },
+                        ) {
+                            Icon(
+                                imageVector = if (state.isSearchActive) CompoundIcons.Close() else CompoundIcons.Search(),
+                                contentDescription = stringResource(
+                                    if (state.isSearchActive) {
+                                        R.string.screen_threads_list_search_close
+                                    } else {
+                                        R.string.screen_threads_list_search_title
+                                    }
+                                ),
+                            )
+                        }
+                    }
+                },
                 windowInsets = scaffoldScrollableContentInsets,
             )
         }
     ) { padding ->
-        if (state.isEmpty) {
-            EmptyThreadsList(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(32.dp),
-            )
-        } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            if (state.isSearchActive) {
+                FilledTextField(
+                    value = state.searchQuery,
+                    onValueChange = { state.eventSink(ThreadsListEvent.SearchQueryChange(it)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = { Text(stringResource(R.string.screen_threads_list_search_hint)) },
+                    singleLine = true,
+                )
+            }
+            if (state.isEmpty) {
+                EmptyThreadsList(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                )
+            } else if (state.hasNoSearchResults) {
+                SearchNoResults(
+                    query = state.searchQuery.trim(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
+                )
+            } else {
             val lazyListState = rememberLazyListState()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = padding + lazyColumnContentPadding,
+                contentPadding = lazyColumnContentPadding,
                 state = lazyListState,
             ) {
                 itemsIndexed(state.threads, key = { _, row -> row.item.threadId }) { index, row ->
@@ -191,10 +233,26 @@ fun ThreadsListView(
             ScrollHelper(lazyListState) {
                 state.eventSink(ThreadsListEvent.Paginate)
             }
+            }
         }
 
         ThreadActionsSheet(state)
         RenameThreadDialog(state)
+    }
+}
+
+@Composable
+private fun SearchNoResults(query: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.screen_threads_list_search_no_results, query),
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textSecondary,
+        )
     }
 }
 
