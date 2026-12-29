@@ -41,6 +41,7 @@ import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
+import io.element.android.features.messages.impl.threads.ThreadUnreadCalculator
 import io.element.android.features.messages.impl.threads.list.ThreadMetadata
 import io.element.android.features.messages.impl.threads.list.togglePinned
 import io.element.android.features.messages.impl.threads.list.withTitle
@@ -140,6 +141,7 @@ class MessagesPresenter(
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
     private val threadMetadataRepository: ThreadMetadataRepository,
+    private val threadUnreadCalculator: ThreadUnreadCalculator,
 ) : Presenter<MessagesState> {
     @AssistedFactory
     interface Factory {
@@ -182,6 +184,10 @@ class MessagesPresenter(
             room.threadsListService.subscribeToItemUpdates()
                 .onStart { room.threadsListService.paginate() }
                 .collectLatest { value = it.toImmutableList() }
+        }
+
+        val hasUnreadThreads by produceState(false, key1 = threadsList) {
+            value = threadUnreadCalculator.unreadThreadIds(threadsList).isNotEmpty()
         }
 
         val canOpenThreadList by featureFlagService.isFeatureEnabledFlow(FeatureFlags.Threads).collectAsState(initial = false)
@@ -378,8 +384,7 @@ class MessagesPresenter(
             successorRoom = roomInfo.successorRoom,
             threads = Threads(
                 hasThreads = canOpenThreadList && threadsList.isNotEmpty(),
-                // TODO calculate this properly based on the thread list and the read state of each thread
-                hasUnreadThreads = false,
+                hasUnreadThreads = hasUnreadThreads,
             ),
             threadHeader = MessagesState.ThreadHeader(
                 rootId = threadRootId,

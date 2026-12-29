@@ -32,6 +32,7 @@ import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.threads.FakeThreadMetadataRepository
 import io.element.android.features.messages.impl.threads.list.ThreadMetadata
 import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
+import io.element.android.features.messages.impl.threads.ThreadUnreadCalculator
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.aTimelineState
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
@@ -1501,12 +1502,14 @@ class MessagesPresenterTest {
 
             // Enable the feature flag, now it should reflect the thread list state
             featureFlagService.setFeatureEnabled(FeatureFlags.Threads, true)
-            skipItems(1)
-            assertThat(awaitItem().threads.hasThreads).isTrue()
+            val enabledState = consumeItemsUntilPredicate { it.threads.hasThreads }.last()
+            assertThat(enabledState.threads.hasThreads).isTrue()
 
             // And if we remove the items, it should update accordingly
             itemsFlow.value = emptyList()
-            assertThat(awaitItem().threads.hasThreads).isFalse()
+            val clearedState = consumeItemsUntilPredicate { !it.threads.hasThreads }.last()
+            assertThat(clearedState.threads.hasThreads).isFalse()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -1576,6 +1579,7 @@ class MessagesPresenterTest {
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         matrixClient: MatrixClient = FakeMatrixClient(),
         threadMetadataRepository: ThreadMetadataRepository = FakeThreadMetadataRepository(),
+        threadUnreadCalculator: ThreadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), FakeJoinedRoom()),
         timelineMode: Timeline.Mode = Timeline.Mode.Live,
     ): MessagesPresenter {
         return MessagesPresenter(
@@ -1615,6 +1619,7 @@ class MessagesPresenterTest {
             liveLocationShareManager = liveLocationShareManager,
             sessionCoroutineScope = backgroundScope,
             threadMetadataRepository = threadMetadataRepository,
+            threadUnreadCalculator = threadUnreadCalculator,
         )
     }
 }

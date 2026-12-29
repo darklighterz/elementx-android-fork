@@ -65,6 +65,7 @@ class FakeBaseRoom(
     private val reportRoomResult: (String?) -> Result<Unit> = { lambdaError() },
     private val predecessorRoomResult: () -> PredecessorRoom? = { null },
     private val threadRootIdForEventResult: (EventId) -> Result<ThreadId?> = { lambdaError() },
+    private val userReadReceiptTimestampResult: (ThreadId?, UserId) -> Result<Long?> = { _, _ -> Result.success(null) },
 ) : BaseRoom {
     private val _roomInfoFlow: MutableStateFlow<RoomInfo> = MutableStateFlow(initialRoomInfo)
     override val roomInfoFlow: StateFlow<RoomInfo> = _roomInfoFlow
@@ -205,6 +206,10 @@ class FakeBaseRoom(
 
     override suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?> {
         return threadRootIdForEventResult(eventId)
+    }
+
+    override suspend fun userReadReceiptTimestamp(threadId: ThreadId?, userId: UserId): Result<Long?> {
+        return userReadReceiptTimestampResult(threadId, userId)
     }
 }
 

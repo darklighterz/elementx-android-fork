@@ -64,8 +64,9 @@ class ThreadsListPresenterTest {
             // We should have a second call to paginate after the event is sent
             paginateRecorder.assertions().isCalledExactly(2)
 
-            // And we receive the new items
-            assertThat(awaitItem().threads).isNotEmpty()
+            // And we receive the new items (the unread computation emits again once rows land).
+            assertThat(consumeItemsUntilPredicate { it.threads.isNotEmpty() }.last().threads).isNotEmpty()
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -125,6 +126,7 @@ class ThreadsListPresenterTest {
             room = room,
             // No stored thread metadata in the default fixture: the list must work without it.
             threadMetadataRepository = FakeThreadMetadataRepository(metadata),
+            threadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), room),
             timelineItemContentFactory = aTimelineItemContentFactory(),
             messageSummaryFormatter = FakeMessageSummaryFormatter(),
             dateFormatter = FakeDateFormatter(),

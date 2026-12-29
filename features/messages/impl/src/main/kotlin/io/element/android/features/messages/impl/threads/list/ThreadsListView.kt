@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
+import io.element.android.features.messages.impl.threads.ThreadRenameDialog
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
@@ -386,10 +387,8 @@ private fun ThreadActionRow(
 @Composable
 private fun RenameThreadDialog(state: ThreadsListState) {
     val threadId = state.renamingThreadId ?: return
-    TextFieldDialog(
-        title = stringResource(R.string.screen_threads_list_rename_title),
-        value = state.renamingTitle,
-        placeholder = stringResource(R.string.screen_threads_list_rename_placeholder),
+    ThreadRenameDialog(
+        currentTitle = state.renamingTitle,
         onSubmit = { title -> state.eventSink(ThreadsListEvent.ConfirmRename(threadId, title)) },
         onDismissRequest = { state.eventSink(ThreadsListEvent.CancelRename) },
     )
@@ -452,9 +451,8 @@ private fun ThreadListItemRow(
         Spacer(modifier = Modifier.width(16.dp))
 
         Column(modifier = Modifier.fillMaxWidth()) {
-            // TODO actually compute these values based on the thread state (not available yet)
             val hasMentions = false
-            val hasUnreadNotifications = false
+            val hasUnreadNotifications = threadItem.isUnread
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -20,6 +20,8 @@ data class ThreadListRowItem(
     val title: String? = null,
     val isPinned: Boolean = false,
     val isArchived: Boolean = false,
+    /** Newest event is newer than this user's read receipt for the thread. */
+    val isUnread: Boolean = false,
 ) {
     /** What the row shows as its headline. */
     val headline: String? get() = title ?: rootEventText

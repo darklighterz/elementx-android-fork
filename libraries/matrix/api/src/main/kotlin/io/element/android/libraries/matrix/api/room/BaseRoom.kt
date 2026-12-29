@@ -250,6 +250,12 @@ interface BaseRoom : Closeable {
     suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?>
 
     /**
+     * Timestamp (ms) of [userId]'s read receipt for [threadId], or for the room's main timeline
+     * when [threadId] is null. Null when the user has no such receipt.
+     */
+    suspend fun userReadReceiptTimestamp(threadId: ThreadId?, userId: UserId): Result<Long?>
+
+    /**
      * Destroy the room and release all resources associated to it.
      */
     fun destroy()

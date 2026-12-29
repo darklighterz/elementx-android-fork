@@ -25,6 +25,7 @@ import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
+import io.element.android.features.messages.impl.threads.ThreadUnreadCalculator
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
@@ -46,6 +47,7 @@ import timber.log.Timber
 class ThreadsListPresenter(
     private val room: JoinedRoom,
     private val threadMetadataRepository: ThreadMetadataRepository,
+    private val threadUnreadCalculator: ThreadUnreadCalculator,
     private val timelineItemContentFactory: TimelineItemContentFactory,
     private val messageSummaryFormatter: MessageSummaryFormatter,
     private val dateFormatter: DateFormatter,
@@ -123,6 +125,12 @@ class ThreadsListPresenter(
                 .collect { value = it }
         }
 
+        // Unread is computed from receipts on every list emission (never cached), because the
+        // SDK's thread list item has no unread flag.
+        val unreadThreadIds by produceState(initialValue = emptySet<ThreadId>(), key1 = rows) {
+            value = threadUnreadCalculator.unreadThreadIds(rows.map { it.item })
+        }
+
         val roomInfo by room.roomInfoFlow.collectAsState()
 
         val heroes by remember {
@@ -130,13 +138,14 @@ class ThreadsListPresenter(
         }
 
         // Merge the client-side metadata in, then split into the two sections the list renders.
-        val allSections = remember(rows, metadata) {
+        val allSections = remember(rows, metadata, unreadThreadIds) {
             rows.map { row ->
                 val threadMetadata = metadata[row.item.threadId] ?: ThreadMetadata()
                 row.copy(
                     title = threadMetadata.title,
                     isPinned = threadMetadata.isPinned,
                     isArchived = threadMetadata.isArchived,
+                    isUnread = row.item.threadId in unreadThreadIds,
                 )
             }.splitForDisplay()
         }

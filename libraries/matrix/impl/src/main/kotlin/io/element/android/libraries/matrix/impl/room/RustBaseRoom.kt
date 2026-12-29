@@ -293,4 +293,19 @@ class RustBaseRoom(
             }
         }
     }
+
+    override suspend fun userReadReceiptTimestamp(threadId: ThreadId?, userId: UserId): Result<Long?> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            val thread = if (threadId == null) {
+                org.matrix.rustcomponents.sdk.ReceiptThread.Main
+            } else {
+                org.matrix.rustcomponents.sdk.ReceiptThread.Thread(threadId.value)
+            }
+            innerRoom.loadUserReceipt(
+                org.matrix.rustcomponents.sdk.ReceiptType.READ,
+                thread,
+                userId.value,
+            )?.receipt?.timestamp?.toLong()
+        }
+    }
 }
