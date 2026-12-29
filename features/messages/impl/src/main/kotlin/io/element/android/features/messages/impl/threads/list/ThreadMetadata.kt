@@ -26,7 +26,7 @@ import kotlinx.serialization.json.put
  * a reply chain and a durable session, so they are kept client-side in the user's account data, which
  * syncs to every device and survives reinstalls.
  */
-internal data class ThreadMetadata(
+data class ThreadMetadata(
     val title: String? = null,
     val isPinned: Boolean = false,
     val isArchived: Boolean = false,
@@ -37,7 +37,7 @@ internal data class ThreadMetadata(
 /** Account data event type holding [ThreadMetadata] for every room of the logged-in user. */
 internal const val THREAD_METADATA_EVENT_TYPE = "io.element.android.dan.threads"
 
-internal typealias ThreadMetadataMap = Map<ThreadId, ThreadMetadata>
+typealias ThreadMetadataMap = Map<ThreadId, ThreadMetadata>
 
 /**
  * JSON codec for [THREAD_METADATA_EVENT_TYPE].
@@ -103,15 +103,15 @@ private fun JsonElement?.asStringOrNull(): String? = (this as? JsonPrimitive)?.c
 
 private fun JsonElement?.asBooleanOrNull(): Boolean? = (this as? JsonPrimitive)?.booleanOrNull
 
-internal fun ThreadMetadataMap.withTitle(threadId: ThreadId, title: String): ThreadMetadataMap = mutate(threadId) {
+fun ThreadMetadataMap.withTitle(threadId: ThreadId, title: String): ThreadMetadataMap = mutate(threadId) {
     it.copy(title = title.trim().ifBlank { null })
 }
 
-internal fun ThreadMetadataMap.togglePinned(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
+fun ThreadMetadataMap.togglePinned(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
     it.copy(isPinned = !it.isPinned)
 }
 
-internal fun ThreadMetadataMap.toggleArchived(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
+fun ThreadMetadataMap.toggleArchived(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
     it.copy(isArchived = !it.isArchived)
 }
 

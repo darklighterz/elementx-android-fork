@@ -24,7 +24,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.dateformatter.api.DateFormatter
 import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
-import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
@@ -45,7 +45,7 @@ import timber.log.Timber
 @Inject
 class ThreadsListPresenter(
     private val room: JoinedRoom,
-    private val matrixClient: MatrixClient,
+    private val threadMetadataRepository: ThreadMetadataRepository,
     private val timelineItemContentFactory: TimelineItemContentFactory,
     private val messageSummaryFormatter: MessageSummaryFormatter,
     private val dateFormatter: DateFormatter,
@@ -61,12 +61,8 @@ class ThreadsListPresenter(
         var actionsThreadId by remember { mutableStateOf<ThreadId?>(null) }
         var renamingThreadId by remember { mutableStateOf<ThreadId?>(null) }
 
-        LaunchedEffect(matrixClient, roomId) {
-            metadata = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE)
-                .onFailure { Timber.w(it, "Failed to read thread metadata") }
-                .getOrNull()
-                ?.let { ThreadMetadataStore.parse(it, roomId.value) }
-                ?: emptyMap()
+        LaunchedEffect(threadMetadataRepository, roomId) {
+            metadata = threadMetadataRepository.read(roomId)
         }
 
         val rows by produceState(initialValue = persistentListOf(), key1 = threadsListService) {
@@ -146,12 +142,8 @@ class ThreadsListPresenter(
         fun saveMetadata(updated: ThreadMetadataMap) {
             metadata = updated
             coroutineScope.launch {
-                // Read-modify-write so rooms written by another instance of the app are preserved.
-                val current = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE).getOrNull()
-                matrixClient.setAccountData(
-                    eventType = THREAD_METADATA_EVENT_TYPE,
-                    content = ThreadMetadataStore.update(current, roomId.value, updated),
-                ).onFailure { Timber.w(it, "Failed to save thread metadata") }
+                threadMetadataRepository.update(roomId, updated)
+                    .onFailure { Timber.w(it, "Failed to save thread metadata") }
             }
         }
 

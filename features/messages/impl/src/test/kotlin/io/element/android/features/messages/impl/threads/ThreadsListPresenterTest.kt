@@ -67,10 +67,12 @@ class ThreadsListPresenterTest {
     ): ThreadsListPresenter {
         return ThreadsListPresenter(
             room = room,
-            matrixClient = FakeMatrixClient(
-                // No stored thread metadata in the default fixture: the list must work without it.
-                getAccountDataLambda = { Result.success(null) },
-                setAccountDataLambda = { _, _ -> Result.success(Unit) },
+            threadMetadataRepository = ThreadMetadataRepository(
+                FakeMatrixClient(
+                    // No stored thread metadata in the default fixture: the list must work without it.
+                    getAccountDataLambda = { Result.success(null) },
+                    setAccountDataLambda = { _, _ -> Result.success(Unit) },
+                )
             ),
             timelineItemContentFactory = aTimelineItemContentFactory(),
             messageSummaryFormatter = FakeMessageSummaryFormatter(),
