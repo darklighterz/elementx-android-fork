@@ -7,10 +7,11 @@
 
 package io.element.android.features.messages.impl.threads
 
-import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.ContributesBinding
 import io.element.android.features.messages.impl.threads.list.THREAD_METADATA_EVENT_TYPE
 import io.element.android.features.messages.impl.threads.list.ThreadMetadataMap
 import io.element.android.features.messages.impl.threads.list.ThreadMetadataStore
+import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 
@@ -22,18 +23,23 @@ import io.element.android.libraries.matrix.api.core.RoomId
  * exposes only session-level account data. Writes are read-modify-write so another device's rooms
  * survive; last write wins.
  */
-@Inject
-class ThreadMetadataRepository(
+interface ThreadMetadataRepository {
+    suspend fun read(roomId: RoomId): ThreadMetadataMap
+    suspend fun update(roomId: RoomId, updated: ThreadMetadataMap): Result<Unit>
+}
+
+@ContributesBinding(RoomScope::class)
+class DefaultThreadMetadataRepository(
     private val matrixClient: MatrixClient,
-) {
-    suspend fun read(roomId: RoomId): ThreadMetadataMap {
+) : ThreadMetadataRepository {
+    override suspend fun read(roomId: RoomId): ThreadMetadataMap {
         return matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE)
             .getOrNull()
             ?.let { ThreadMetadataStore.parse(it, roomId.value) }
             ?: emptyMap()
     }
 
-    suspend fun update(roomId: RoomId, updated: ThreadMetadataMap): Result<Unit> {
+    override suspend fun update(roomId: RoomId, updated: ThreadMetadataMap): Result<Unit> {
         val current = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE).getOrNull()
         return matrixClient.setAccountData(
             eventType = THREAD_METADATA_EVENT_TYPE,

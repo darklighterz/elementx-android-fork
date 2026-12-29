@@ -29,6 +29,9 @@ import io.element.android.features.messages.impl.threads.list.aThreadListItem
 import io.element.android.features.messages.impl.timeline.FakeMarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.TimelineController
+import io.element.android.features.messages.impl.threads.FakeThreadMetadataRepository
+import io.element.android.features.messages.impl.threads.list.ThreadMetadata
+import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
 import io.element.android.features.messages.impl.timeline.TimelineEvent
 import io.element.android.features.messages.impl.timeline.aTimelineState
 import io.element.android.features.messages.impl.timeline.model.TimelineItemThreadInfo
@@ -135,6 +138,36 @@ import kotlin.time.Duration.Companion.seconds
 class MessagesPresenterTest {
     @get:Rule
     val warmUpRule = WarmUpRule()
+
+    @Test
+    fun `present - thread screen exposes the stored thread name and renames and pins it`() = runTest {
+        val rootId = ThreadId("\$thread-root")
+        val repository = FakeThreadMetadataRepository(
+            initial = mapOf(rootId to ThreadMetadata(title = "Old name")),
+        )
+        val presenter = createMessagesPresenter(
+            timelineMode = Timeline.Mode.Thread(rootId),
+            threadMetadataRepository = repository,
+        )
+        presenter.testWithLifecycleOwner {
+            val initialState = consumeItemsUntilPredicate {
+                it.threadHeader.rootId == rootId && it.threadHeader.title == "Old name"
+            }.last()
+            assertThat(initialState.threadHeader.isPinned).isFalse()
+
+            initialState.eventSink(MessagesEvent.OpenRenameThreadDialog)
+            val dialogOpen = consumeItemsUntilPredicate { it.threadHeader.showRenameDialog }.last()
+            dialogOpen.eventSink(MessagesEvent.ConfirmRenameThread("New name"))
+            val renamed = consumeItemsUntilPredicate { it.threadHeader.title == "New name" }.last()
+            assertThat(renamed.threadHeader.showRenameDialog).isFalse()
+            assertThat(repository.map[rootId]?.title).isEqualTo("New name")
+
+            renamed.eventSink(MessagesEvent.ToggleThreadPin)
+            val pinned = consumeItemsUntilPredicate { it.threadHeader.isPinned }.last()
+            assertThat(pinned.threadHeader.title).isEqualTo("New name")
+            assertThat(repository.map[rootId]?.isPinned).isTrue()
+        }
+    }
 
     @Test
     fun `present - initial state`() = runTest {
@@ -1542,6 +1575,8 @@ class MessagesPresenterTest {
         markAsFullyRead: MarkAsFullyRead = FakeMarkAsFullyRead(),
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         matrixClient: MatrixClient = FakeMatrixClient(),
+        threadMetadataRepository: ThreadMetadataRepository = FakeThreadMetadataRepository(),
+        timelineMode: Timeline.Mode = Timeline.Mode.Live,
     ): MessagesPresenter {
         return MessagesPresenter(
             navigator = navigator,
@@ -1549,7 +1584,7 @@ class MessagesPresenterTest {
             matrixClient = matrixClient,
             composerPresenter = messageComposerPresenter,
             voiceMessageComposerPresenterFactory = FakeDefaultVoiceMessageComposerPresenterFactory(backgroundScope),
-            timelinePresenter = { aTimelineState(eventSink = timelineEventSink) },
+            timelinePresenter = { aTimelineState(timelineMode = timelineMode, eventSink = timelineEventSink) },
             timelineProtectionPresenter = { aTimelineProtectionState() },
             identityChangeStatePresenter = { anIdentityChangeState() },
             linkPresenter = { aLinkState() },
@@ -1579,6 +1614,7 @@ class MessagesPresenterTest {
             markAsFullyRead = markAsFullyRead,
             liveLocationShareManager = liveLocationShareManager,
             sessionCoroutineScope = backgroundScope,
+            threadMetadataRepository = threadMetadataRepository,
         )
     }
 }

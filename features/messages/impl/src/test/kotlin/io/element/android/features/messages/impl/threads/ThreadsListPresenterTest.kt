@@ -12,7 +12,7 @@ import io.element.android.features.messages.impl.fixtures.aTimelineItemContentFa
 import io.element.android.features.messages.impl.messagesummary.FakeMessageSummaryFormatter
 import io.element.android.features.messages.impl.threads.list.ThreadsListEvent
 import io.element.android.features.messages.impl.threads.list.ThreadMetadata
-import io.element.android.features.messages.impl.threads.list.ThreadMetadataStore
+import io.element.android.features.messages.impl.threads.list.ThreadMetadataMap
 import io.element.android.features.messages.impl.threads.list.ThreadsListPresenter
 import io.element.android.features.messages.impl.threads.list.aThreadListItemEvent
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -73,19 +73,15 @@ class ThreadsListPresenterTest {
     fun `present - the finder filters by thread title and restores when cleared`() = runTest {
         val alpha = ThreadId("\$thread-alpha")
         val beta = ThreadId("\$thread-beta")
-        val metadataJson = ThreadMetadataStore.update(
-            json = null,
-            roomId = A_ROOM_ID.value,
-            metadata = mapOf(
-                alpha to ThreadMetadata(title = "Alpha thread"),
-                beta to ThreadMetadata(title = "Beta thread"),
-            ),
+        val metadata = mapOf(
+            alpha to ThreadMetadata(title = "Alpha thread"),
+            beta to ThreadMetadata(title = "Beta thread"),
         )
         val threadsListService = FakeThreadsListService(
             paginationStatus = MutableStateFlow(ThreadListPaginationStatus.Idle(hasMoreToLoad = false)),
         )
         val room = FakeJoinedRoom(threadsListService = threadsListService)
-        createThreadsListPresenter(room = room, accountDataJson = metadataJson).test {
+        createThreadsListPresenter(room = room, metadata = metadata).test {
             consumeItemsUntilPredicate { it.threads.isEmpty() }
             threadsListService.emit(
                 listOf(
@@ -123,17 +119,12 @@ class ThreadsListPresenterTest {
 
     private fun createThreadsListPresenter(
         room: FakeJoinedRoom = FakeJoinedRoom(),
-        accountDataJson: String? = null,
+        metadata: ThreadMetadataMap = emptyMap(),
     ): ThreadsListPresenter {
         return ThreadsListPresenter(
             room = room,
-            threadMetadataRepository = ThreadMetadataRepository(
-                FakeMatrixClient(
-                    // No stored thread metadata in the default fixture: the list must work without it.
-                    getAccountDataLambda = { Result.success(accountDataJson) },
-                    setAccountDataLambda = { _, _ -> Result.success(Unit) },
-                )
-            ),
+            // No stored thread metadata in the default fixture: the list must work without it.
+            threadMetadataRepository = FakeThreadMetadataRepository(metadata),
             timelineItemContentFactory = aTimelineItemContentFactory(),
             messageSummaryFormatter = FakeMessageSummaryFormatter(),
             dateFormatter = FakeDateFormatter(),

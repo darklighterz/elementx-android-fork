@@ -40,6 +40,10 @@ import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBan
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.timeline.TimelineEvent
+import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
+import io.element.android.features.messages.impl.threads.list.ThreadMetadata
+import io.element.android.features.messages.impl.threads.list.togglePinned
+import io.element.android.features.messages.impl.threads.list.withTitle
 import io.element.android.features.messages.impl.timeline.TimelineState
 import io.element.android.features.messages.impl.timeline.components.customreaction.CustomReactionState
 import io.element.android.features.messages.impl.timeline.components.reactionsummary.ReactionSummaryState
@@ -135,6 +139,7 @@ class MessagesPresenter(
     private val markAsFullyRead: MarkAsFullyRead,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
+    private val threadMetadataRepository: ThreadMetadataRepository,
 ) : Presenter<MessagesState> {
     @AssistedFactory
     interface Factory {
@@ -196,6 +201,14 @@ class MessagesPresenter(
         var hasDismissedInviteDialog by rememberSaveable {
             mutableStateOf(false)
         }
+
+        // Thread screen header: the thread's own name and pin live in account data.
+        val threadRootId = (timelineState.timelineMode as? Timeline.Mode.Thread)?.threadRootId
+        var threadMetadata by remember { mutableStateOf<ThreadMetadata?>(null) }
+        var showRenameThreadDialog by remember { mutableStateOf(false) }
+        LaunchedEffect(threadRootId) {
+            threadMetadata = threadRootId?.let { threadMetadataRepository.read(room.roomId)[it] }
+        }
         LaunchedEffect(Unit) {
             // Remove the unread flag on entering but don't send read receipts
             // as those will be handled by the timeline.
@@ -248,6 +261,25 @@ class MessagesPresenter(
 
         fun handleEvent(event: MessagesEvent) {
             when (event) {
+                MessagesEvent.OpenRenameThreadDialog -> showRenameThreadDialog = true
+                MessagesEvent.DismissRenameThreadDialog -> showRenameThreadDialog = false
+                is MessagesEvent.ConfirmRenameThread -> {
+                    showRenameThreadDialog = false
+                    val rootId = threadRootId ?: return
+                    localCoroutineScope.launch {
+                        val updated = threadMetadataRepository.read(room.roomId).withTitle(rootId, event.title)
+                        threadMetadata = updated[rootId]
+                        threadMetadataRepository.update(room.roomId, updated)
+                    }
+                }
+                MessagesEvent.ToggleThreadPin -> {
+                    val rootId = threadRootId ?: return
+                    localCoroutineScope.launch {
+                        val updated = threadMetadataRepository.read(room.roomId).togglePinned(rootId)
+                        threadMetadata = updated[rootId]
+                        threadMetadataRepository.update(room.roomId, updated)
+                    }
+                }
                 is MessagesEvent.HandleAction -> {
                     localCoroutineScope.handleTimelineAction(
                         action = event.action,
@@ -348,6 +380,12 @@ class MessagesPresenter(
                 hasThreads = canOpenThreadList && threadsList.isNotEmpty(),
                 // TODO calculate this properly based on the thread list and the read state of each thread
                 hasUnreadThreads = false,
+            ),
+            threadHeader = MessagesState.ThreadHeader(
+                rootId = threadRootId,
+                title = threadMetadata?.title,
+                isPinned = threadMetadata?.isPinned == true,
+                showRenameDialog = showRenameThreadDialog,
             ),
             showLiveLocationShareBanner = isCurrentlySharingLiveLocationInRoom && timelineState.timelineMode !is Timeline.Mode.Thread,
             redactEventAction = redactEventAction.value,

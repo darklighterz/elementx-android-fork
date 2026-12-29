@@ -8,10 +8,13 @@
 
 package io.element.android.features.messages.impl.topbars
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.R
 import io.element.android.libraries.designsystem.components.avatar.Avatar
 import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.components.avatar.AvatarSize
@@ -33,6 +38,7 @@ import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.preview.ROOM_NAME
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
+import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.ui.components.aMatrixUserList
@@ -49,12 +55,36 @@ internal fun ThreadTopBar(
     heroes: ImmutableList<AvatarData>,
     isTombstoned: Boolean,
     onBackClick: () -> Unit,
+    threadTitle: String? = null,
+    isPinned: Boolean = false,
+    onRenameClick: (() -> Unit)? = null,
+    onTogglePinClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
         modifier = modifier,
         navigationIcon = {
             BackButton(onClick = onBackClick)
+        },
+        actions = {
+            if (onRenameClick != null) {
+                Icon(
+                    modifier = Modifier.clickable(onClick = onRenameClick),
+                    imageVector = CompoundIcons.Edit(),
+                    contentDescription = stringResource(R.string.screen_threads_list_action_rename),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            if (onTogglePinClick != null) {
+                Icon(
+                    modifier = Modifier.clickable(onClick = onTogglePinClick),
+                    imageVector = if (isPinned) CompoundIcons.PinSolid() else CompoundIcons.Pin(),
+                    contentDescription = stringResource(
+                        if (isPinned) R.string.screen_threads_list_action_unpin else R.string.screen_threads_list_action_pin
+                    ),
+                )
+                Spacer(Modifier.width(16.dp))
+            }
         },
         title = {
             val name = roomName ?: stringResource(CommonStrings.common_no_room_name)
@@ -82,8 +112,10 @@ internal fun ThreadTopBar(
                         .padding(horizontal = 8.dp),
                 ) {
                     Text(
-                        text = stringResource(CommonStrings.common_thread),
+                        text = threadTitle ?: stringResource(CommonStrings.common_thread),
                         style = ElementTheme.typography.fontBodyLgMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = name,
@@ -117,6 +149,10 @@ internal fun ThreadTopBarPreview() = ElementPreview {
         isTombstoned = isTombstoned,
         heroes = heroes,
         onBackClick = {},
+        threadTitle = null,
+        isPinned = false,
+        onRenameClick = {},
+        onTogglePinClick = {},
     )
     Column {
         AThreadTopBar()

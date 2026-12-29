@@ -27,6 +27,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
 import io.element.android.libraries.matrix.api.user.DisplayedStatus
@@ -64,6 +65,8 @@ data class MessagesState(
     val topBarSharedHistoryIcon: SharedHistoryIcon,
     val successorRoom: SuccessorRoom?,
     val threads: Threads,
+    /** Thread-screen header state; all defaults outside a thread timeline. */
+    val threadHeader: ThreadHeader = ThreadHeader(),
     val showLiveLocationShareBanner: Boolean,
     val redactEventAction: AsyncAction<Unit>,
     val eventSink: (MessagesEvent) -> Unit
@@ -73,6 +76,14 @@ data class MessagesState(
     data class Threads(
         val hasThreads: Boolean,
         val hasUnreadThreads: Boolean,
+    )
+
+    /** The open thread's client-side name and pin, keyed by its root event id. */
+    data class ThreadHeader(
+        val rootId: ThreadId? = null,
+        val title: String? = null,
+        val isPinned: Boolean = false,
+        val showRenameDialog: Boolean = false,
     )
 
     /** The user asked to remove [eventId] and has to confirm, optionally giving a reason. */

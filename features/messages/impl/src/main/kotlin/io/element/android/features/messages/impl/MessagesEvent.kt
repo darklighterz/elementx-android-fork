@@ -23,6 +23,12 @@ sealed interface MessagesEvent {
     data object StopLiveLocationShare : MessagesEvent
     data object ShowLiveLocationShare : MessagesEvent
     data object MarkAsFullyReadAndExit : MessagesEvent
+
+    /** Thread-screen actions: naming and pinning the open thread (account-data metadata). */
+    data object OpenRenameThreadDialog : MessagesEvent
+    data object DismissRenameThreadDialog : MessagesEvent
+    data class ConfirmRenameThread(val title: String) : MessagesEvent
+    data object ToggleThreadPin : MessagesEvent
 }
 
 enum class InviteDialogAction {

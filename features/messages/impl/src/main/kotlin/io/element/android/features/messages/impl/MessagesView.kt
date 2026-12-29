@@ -236,12 +236,17 @@ fun MessagesView(
                 contentWindowInsets = scaffoldScrollableContentInsets,
                 topBar = {
                     if (state.timelineState.timelineMode is Timeline.Mode.Thread) {
+                        val threadHeader = state.threadHeader
                         ThreadTopBar(
                             roomName = state.roomName,
                             roomAvatarData = state.roomAvatar,
                             heroes = state.heroes,
                             isTombstoned = state.isTombstoned,
                             onBackClick = onBackClick,
+                            threadTitle = threadHeader.title,
+                            isPinned = threadHeader.isPinned,
+                            onRenameClick = threadHeader.rootId?.let { { state.eventSink(MessagesEvent.OpenRenameThreadDialog) } },
+                            onTogglePinClick = threadHeader.rootId?.let { { state.eventSink(MessagesEvent.ToggleThreadPin) } },
                         )
                     } else {
                         MessagesViewTopBar(
@@ -430,6 +435,7 @@ fun MessagesView(
         onUserDataClick = onUserDataClick,
     )
     ReinviteDialog(state = state)
+    ThreadRenameDialog(state = state)
     LinkView(
         onLinkValid = { link ->
             onLinkClick(link.url, false)
@@ -474,6 +480,17 @@ fun MessagesView(
             onDismissRequest = { state.eventSink(MessagesEvent.CancelRedact) },
         )
     }
+}
+
+@Composable
+private fun ThreadRenameDialog(state: MessagesState) {
+    val header = state.threadHeader
+    if (!header.showRenameDialog) return
+    io.element.android.features.messages.impl.threads.ThreadRenameDialog(
+        currentTitle = header.title,
+        onSubmit = { title -> state.eventSink(MessagesEvent.ConfirmRenameThread(title)) },
+        onDismissRequest = { state.eventSink(MessagesEvent.DismissRenameThreadDialog) },
+    )
 }
 
 @Composable
