@@ -203,7 +203,7 @@ class MessagesFlowNode(
         data object PinnedMessagesList : NavTarget
 
         @Parcelize
-        data object RoomSearch : NavTarget
+        data class RoomSearch(val threadRootId: ThreadId? = null) : NavTarget
 
         @Parcelize
         data object KnockRequestsList : NavTarget
@@ -368,8 +368,8 @@ class MessagesFlowNode(
                         backstack.push(NavTarget.ThreadsList)
                     }
 
-                    override fun navigateToRoomSearch() {
-                        backstack.push(NavTarget.RoomSearch)
+                    override fun navigateToRoomSearch(threadRootId: ThreadId?) {
+                        backstack.push(NavTarget.RoomSearch(threadRootId))
                     }
 
                     override fun navigateToDeveloperSettings() {
@@ -568,13 +568,16 @@ class MessagesFlowNode(
                 }
                 createNode<PinnedMessagesListNode>(buildContext, plugins = listOf(callback))
             }
-            NavTarget.RoomSearch -> {
+            is NavTarget.RoomSearch -> {
                 val callback = object : RoomSearchNode.Callback {
                     override fun viewInTimeline(eventId: EventId) {
                         this@MessagesFlowNode.viewInTimeline(eventId)
                     }
                 }
-                createNode<RoomSearchNode>(buildContext, plugins = listOf(callback))
+                createNode<RoomSearchNode>(
+                    buildContext,
+                    plugins = listOf(callback, RoomSearchNode.Inputs(navTarget.threadRootId)),
+                )
             }
             NavTarget.KnockRequestsList -> {
                 knockRequestsListEntryPoint.createNode(this, buildContext)

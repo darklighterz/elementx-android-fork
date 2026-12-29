@@ -122,6 +122,7 @@ import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
 import io.element.android.libraries.designsystem.utils.snackbar.rememberSnackbarHostState
 import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.encryption.identity.IdentityState
 import io.element.android.libraries.matrix.api.room.tombstone.SuccessorRoom
@@ -152,6 +153,7 @@ fun MessagesView(
     onViewAllPinnedMessagesClick: () -> Unit,
     onThreadsListClick: () -> Unit,
     onSearchClick: () -> Unit = {},
+    onThreadSearchClick: (ThreadId) -> Unit = {},
     knockRequestsBannerView: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     forceJumpToBottomVisibility: Boolean = false,
@@ -247,6 +249,9 @@ fun MessagesView(
                             isPinned = threadHeader.isPinned,
                             onRenameClick = threadHeader.rootId?.let { { state.eventSink(MessagesEvent.OpenRenameThreadDialog) } },
                             onTogglePinClick = threadHeader.rootId?.let { { state.eventSink(MessagesEvent.ToggleThreadPin) } },
+                            onSearchClick = threadHeader.rootId?.takeIf { state.isMessageSearchEnabled }?.let { rootId ->
+                                { onThreadSearchClick(rootId) }
+                            },
                         )
                     } else {
                         MessagesViewTopBar(

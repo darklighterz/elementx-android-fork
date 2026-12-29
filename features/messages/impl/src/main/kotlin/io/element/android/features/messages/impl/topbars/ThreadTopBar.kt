@@ -59,6 +59,7 @@ internal fun ThreadTopBar(
     isPinned: Boolean = false,
     onRenameClick: (() -> Unit)? = null,
     onTogglePinClick: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
@@ -67,6 +68,14 @@ internal fun ThreadTopBar(
             BackButton(onClick = onBackClick)
         },
         actions = {
+            if (onSearchClick != null) {
+                Icon(
+                    modifier = Modifier.clickable(onClick = onSearchClick),
+                    imageVector = CompoundIcons.Search(),
+                    contentDescription = stringResource(CommonStrings.action_search),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             if (onRenameClick != null) {
                 Icon(
                     modifier = Modifier.clickable(onClick = onRenameClick),

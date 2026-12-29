@@ -152,7 +152,7 @@ class MessagesNode(
         fun navigateToDeveloperSettings()
 
         fun navigateToThreadsList()
-        fun navigateToRoomSearch()
+        fun navigateToRoomSearch(threadRootId: ThreadId? = null)
 
         fun navigateToAvatarPreview(username: String, avatarUrl: String)
     }
@@ -352,6 +352,7 @@ class MessagesNode(
                 },
                 onThreadsListClick = callback::navigateToThreadsList,
                 onSearchClick = { callback.navigateToRoomSearch() },
+                onThreadSearchClick = { threadId -> callback.navigateToRoomSearch(threadId) },
             )
             roomMemberModerationRenderer.Render(
                 state = state.roomMemberModerationState,
