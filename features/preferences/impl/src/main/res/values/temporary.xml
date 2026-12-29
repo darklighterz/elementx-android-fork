@@ -10,7 +10,6 @@
     <string name="screen_labs_jump_to_unread">"Open rooms at the first unread message"</string>
     <string name="screen_labs_jump_to_unread_description">"Rooms open at the first message you have not read, instead of the newest one, and a button is shown to return there."</string>
     <!-- App updates (LAN) -->
-    <string name="elementx_update_host" translatable="false">192.168.8.175:8899</string>
     <string name="screen_updates_title">App updates</string>
     <string name="screen_updates_this_build">This build %1$s</string>
     <string name="screen_updates_host">Update host (address:port)</string>

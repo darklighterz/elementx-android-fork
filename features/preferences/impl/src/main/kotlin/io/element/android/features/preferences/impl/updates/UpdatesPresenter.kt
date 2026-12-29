@@ -14,10 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.zacsweers.metro.Inject
-import io.element.android.features.preferences.impl.R
 import io.element.android.libraries.architecture.Presenter
 import kotlinx.coroutines.launch
 import java.io.File
@@ -27,11 +25,15 @@ class UpdatesPresenter(
     private val updater: AppUpdater,
 ) : Presenter<UpdatesState> {
 
+    companion object {
+        /** The LAN host this fork builds against; editable in the screen when DHCP moves it. */
+        const val DEFAULT_HOST = "192.168.8.175:8899"
+    }
+
     @Composable
     override fun present(): UpdatesState {
         val coroutineScope = rememberCoroutineScope()
-        val defaultHost = stringResource(R.string.elementx_update_host)
-        var host by remember { mutableStateOf(defaultHost) }
+        var host by remember { mutableStateOf(DEFAULT_HOST) }
         var installedSha by remember { mutableStateOf<String?>(null) }
         var remote by remember { mutableStateOf<Updater.Remote?>(null) }
         var downloadedPath by remember { mutableStateOf<String?>(null) }
