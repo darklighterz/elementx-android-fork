@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
@@ -36,8 +37,16 @@ data class ThreadMetadata(
      * unread state; it syncs with the rest of the blob.
      */
     val markedUnread: Boolean = false,
+    /**
+     * Timestamp of the newest event the user opened this thread at (or marked it read at). The unread
+     * baseline is the newer of this and the thread's own read receipt, so a thread opened in this client
+     * stays read even if the receipt send fails or the server has not echoed it yet. Never derived from the
+     * room's main-timeline receipt: that is advanced by simply reading the room, which is exactly the
+     * moment a thread reply must NOT be considered read.
+     */
+    val readTs: Long? = null,
 ) {
-    val isDefault: Boolean get() = title.isNullOrBlank() && !isPinned && !isArchived && !markedUnread
+    val isDefault: Boolean get() = title.isNullOrBlank() && !isPinned && !isArchived && !markedUnread && readTs == null
 }
 
 /** Account data event type holding [ThreadMetadata] for every room of the logged-in user. */
@@ -62,6 +71,7 @@ internal object ThreadMetadataStore {
     private const val KEY_PINNED = "pinned"
     private const val KEY_ARCHIVED = "archived"
     private const val KEY_UNREAD = "unread"
+    private const val KEY_READ_TS = "readTs"
 
     fun parse(json: String?, roomId: String): ThreadMetadataMap {
         if (json.isNullOrBlank()) return emptyMap()
@@ -77,6 +87,7 @@ internal object ThreadMetadataStore {
                 isPinned = content[KEY_PINNED].asBooleanOrNull() == true,
                 isArchived = content[KEY_ARCHIVED].asBooleanOrNull() == true,
                 markedUnread = content[KEY_UNREAD].asBooleanOrNull() == true,
+                readTs = content[KEY_READ_TS].asLongOrNull(),
             )
         }.toMap()
     }
@@ -97,6 +108,7 @@ internal object ThreadMetadataStore {
                             if (value.isPinned) put(KEY_PINNED, JsonPrimitive(true))
                             if (value.isArchived) put(KEY_ARCHIVED, JsonPrimitive(true))
                             if (value.markedUnread) put(KEY_UNREAD, JsonPrimitive(true))
+                            value.readTs?.let { put(KEY_READ_TS, JsonPrimitive(it)) }
                         })
                     }
                 })
@@ -111,6 +123,8 @@ internal object ThreadMetadataStore {
 private fun JsonElement?.asStringOrNull(): String? = (this as? JsonPrimitive)?.contentOrNull
 
 private fun JsonElement?.asBooleanOrNull(): Boolean? = (this as? JsonPrimitive)?.booleanOrNull
+
+private fun JsonElement?.asLongOrNull(): Long? = (this as? JsonPrimitive)?.longOrNull
 
 fun ThreadMetadataMap.withTitle(threadId: ThreadId, title: String): ThreadMetadataMap = mutate(threadId) {
     it.copy(title = title.trim().ifBlank { null })
@@ -132,6 +146,14 @@ fun ThreadMetadataMap.markUnread(threadId: ThreadId): ThreadMetadataMap = mutate
 /** Drop the explicit unread mark (a read receipt is what actually advances the receipt-derived state). */
 fun ThreadMetadataMap.clearMarkedUnread(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
     it.copy(markedUnread = false)
+}
+
+/**
+ * Record that the thread was read up to [timestamp]. Monotonic: an older timestamp never moves the baseline
+ * backwards, so a late-loaded thread cannot re-flag messages that were already read.
+ */
+fun ThreadMetadataMap.withReadTs(threadId: ThreadId, timestamp: Long): ThreadMetadataMap = mutate(threadId) {
+    it.copy(readTs = maxOf(it.readTs ?: 0L, timestamp))
 }
 
 private fun ThreadMetadataMap.mutate(

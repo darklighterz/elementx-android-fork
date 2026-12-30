@@ -141,15 +141,46 @@ class ThreadsListPresenterTest {
         }
     }
 
+    @Test
+    fun `present - opening a thread records a read baseline and clears the unread dot`() = runTest {
+        val threadId = ThreadId("\$thread-a")
+        val threadsListService = FakeThreadsListService(
+            paginationStatus = MutableStateFlow(ThreadListPaginationStatus.Idle(hasMoreToLoad = false)),
+        )
+        val room = FakeJoinedRoom(threadsListService = threadsListService)
+        val repository = FakeThreadMetadataRepository()
+        createThreadsListPresenter(room = room, repository = repository).test {
+            threadsListService.emit(
+                listOf(
+                    aThreadListItem(
+                        threadId = threadId,
+                        numberOfReplies = 1,
+                        latestEvent = aThreadListItemEvent(threadId = threadId, timestamp = 1234L),
+                    )
+                )
+            )
+            // No thread receipt and no stored baseline: the reply has not been opened.
+            val unread = consumeItemsUntilPredicate { it.threads.singleOrNull()?.isUnread == true }.last()
+            assertThat(unread.threads.single().isUnread).isTrue()
+
+            unread.eventSink(ThreadsListEvent.ThreadOpened(threadId))
+            val opened = consumeItemsUntilPredicate { it.threads.singleOrNull()?.isUnread == false }.last()
+            assertThat(opened.threads.single().isUnread).isFalse()
+            assertThat(repository.map[threadId]?.readTs).isEqualTo(1234L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createThreadsListPresenter(
         room: FakeJoinedRoom = FakeJoinedRoom(),
         metadata: ThreadMetadataMap = emptyMap(),
+        repository: FakeThreadMetadataRepository = FakeThreadMetadataRepository(metadata),
     ): ThreadsListPresenter {
+        // No stored thread metadata in the default fixture: the list must work without it.
         return ThreadsListPresenter(
             room = room,
-            // No stored thread metadata in the default fixture: the list must work without it.
-            threadMetadataRepository = FakeThreadMetadataRepository(metadata),
-            threadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), room),
+            threadMetadataRepository = repository,
+            threadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), room, repository),
             timelineItemContentFactory = aTimelineItemContentFactory(),
             messageSummaryFormatter = FakeMessageSummaryFormatter(),
             dateFormatter = FakeDateFormatter(),

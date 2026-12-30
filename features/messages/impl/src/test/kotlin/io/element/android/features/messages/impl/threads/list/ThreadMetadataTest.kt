@@ -37,10 +37,10 @@ class ThreadMetadataTest {
     }
 
     @Test
-    fun `update then parse - round trips title, pin, archive and unread mark`() {
+    fun `update then parse - round trips title, pin, archive, unread mark and read timestamp`() {
         val metadata = mapOf(
             THREAD_A to ThreadMetadata(title = "Ring twin — GATT mapping", isPinned = true),
-            THREAD_B to ThreadMetadata(isArchived = true, markedUnread = true),
+            THREAD_B to ThreadMetadata(isArchived = true, markedUnread = true, readTs = 1_234L),
         )
 
         val json = ThreadMetadataStore.update(json = null, roomId = ROOM_ID, metadata = metadata)

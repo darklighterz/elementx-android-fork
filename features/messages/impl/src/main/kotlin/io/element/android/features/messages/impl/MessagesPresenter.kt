@@ -186,7 +186,9 @@ class MessagesPresenter(
                 .collectLatest { value = it.toImmutableList() }
         }
 
-        val hasUnreadThreads by produceState(false, key1 = threadsList) {
+        // Keyed on the timeline mode too: coming back from a thread is when its read baseline changed, and
+        // the threads list itself does not re-emit for a read receipt.
+        val hasUnreadThreads by produceState(false, key1 = threadsList, key2 = timelineState.timelineMode) {
             value = threadUnreadCalculator.unreadThreadIds(threadsList).isNotEmpty()
         }
 

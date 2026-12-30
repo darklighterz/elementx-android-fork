@@ -220,10 +220,12 @@ class ThreadsListPresenter(
                     actionsThreadId = null
                     locallyRead = locallyRead + event.threadId
                     val threadId = event.threadId
-                    val latestEventId = rows.firstOrNull { it.item.threadId == threadId }?.item?.latestEvent?.eventId
-                    if (metadata[threadId]?.markedUnread == true) {
-                        saveMetadata(metadata.clearMarkedUnread(threadId))
-                    }
+                    val row = rows.firstOrNull { it.item.threadId == threadId }
+                    val latestEventId = row?.item?.latestEvent?.eventId
+                    var updated = metadata
+                    if (updated[threadId]?.markedUnread == true) updated = updated.clearMarkedUnread(threadId)
+                    updated = updated.withReadTs(threadId, row?.latestTimestamp ?: 0L)
+                    saveMetadata(updated)
                     if (latestEventId != null) {
                         coroutineScope.launch {
                             room.sendReadReceipt(threadId = threadId, eventId = latestEventId, receiptType = ReceiptType.READ)
@@ -233,9 +235,12 @@ class ThreadsListPresenter(
                 }
                 is ThreadsListEvent.ThreadOpened -> {
                     locallyRead = locallyRead + event.threadId
-                    if (metadata[event.threadId]?.markedUnread == true) {
-                        saveMetadata(metadata.clearMarkedUnread(event.threadId))
-                    }
+                    val threadId = event.threadId
+                    val latestTimestamp = rows.firstOrNull { it.item.threadId == threadId }?.latestTimestamp
+                    var updated = metadata
+                    if (updated[threadId]?.markedUnread == true) updated = updated.clearMarkedUnread(threadId)
+                    if (latestTimestamp != null) updated = updated.withReadTs(threadId, latestTimestamp)
+                    if (updated != metadata) saveMetadata(updated)
                 }
                 ThreadsListEvent.ToggleSearch -> {
                     isSearchActive = !isSearchActive

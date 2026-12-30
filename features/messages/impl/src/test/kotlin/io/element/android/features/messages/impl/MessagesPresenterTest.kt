@@ -1579,7 +1579,7 @@ class MessagesPresenterTest {
         liveLocationShareManager: FakeActiveLiveLocationShareManager = FakeActiveLiveLocationShareManager(),
         matrixClient: MatrixClient = FakeMatrixClient(),
         threadMetadataRepository: ThreadMetadataRepository = FakeThreadMetadataRepository(),
-        threadUnreadCalculator: ThreadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), FakeJoinedRoom()),
+        threadUnreadCalculator: ThreadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), FakeJoinedRoom(), threadMetadataRepository),
         timelineMode: Timeline.Mode = Timeline.Mode.Live,
     ): MessagesPresenter {
         return MessagesPresenter(

@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +62,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.libraries.designsystem.theme.unreadIndicator
 import io.element.android.features.location.api.LiveLocationSharingBanner
 import io.element.android.features.messages.api.timeline.voicemessages.composer.VoiceMessageComposerEvent
 import io.element.android.features.messages.impl.actionlist.ActionListEvent
@@ -274,6 +277,7 @@ fun MessagesView(
                                     onJoinCallClick = onJoinCallClick,
                                     onThreadsListClick = onThreadsListClick,
                                     onSearchClick = onSearchClick,
+                                    hasUnreadThreads = state.threads.hasUnreadThreads,
                                 )
                             }
                         )
@@ -506,6 +510,7 @@ internal fun RowScope.MessagesMenuActions(
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
     onSearchClick: () -> Unit,
+    hasUnreadThreads: Boolean = false,
 ) {
     Spacer(Modifier.width(8.dp))
     if (displaySearch) {
@@ -517,11 +522,25 @@ internal fun RowScope.MessagesMenuActions(
         Spacer(Modifier.width(8.dp))
     }
     if (displayThreads) {
-        Icon(
+        // The icon carries a dot while any thread has a message newer than its read baseline, so an
+        // unread thread reply is visible from the room without opening the thread list to look for it.
+        Box(
             modifier = Modifier.clickable(enabled = true, onClick = onThreadsListClick),
-            imageVector = CompoundIcons.ThreadsSolid(),
-            contentDescription = stringResource(CommonStrings.common_threads),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = CompoundIcons.ThreadsSolid(),
+                contentDescription = stringResource(CommonStrings.common_threads),
+            )
+            if (hasUnreadThreads) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(8.dp)
+                        .background(ElementTheme.colors.unreadIndicator, CircleShape),
+                )
+            }
+        }
         Spacer(Modifier.width(8.dp))
     }
     CallMenuItem(
