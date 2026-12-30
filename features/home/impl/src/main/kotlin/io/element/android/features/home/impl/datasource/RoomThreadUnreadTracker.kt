@@ -18,10 +18,15 @@ import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.matrix.api.room.threads.ThreadListItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
@@ -32,9 +37,16 @@ import kotlinx.coroutines.launch
  * timeline, so a reply inside a thread never flagged the room in the list. This follows the thread list of
  * the rooms the user can see and applies the same rule the room's own thread list uses
  * ([isUnread]): a thread is unread when its newest event is newer than its read baseline (its own receipt or
- * the stored `readTs`), and never because the room's main timeline was read.
+ * the stored `readTs`), and never because the room's main timeline was read. A thread the user explicitly
+ * marked unread counts too, exactly as its row in the thread list does.
  *
- * Only the visible rooms are watched, so this never grows with the size of the account.
+ * Reading a thread sends the thread's own receipt, and "mark as read" stores a `readTs`; **neither is a
+ * thread-list item update**, so the items flow does not emit and a flag computed only from it never cleared.
+ * That is why a flagged room is re-evaluated every [REFRESH_MS] until it is read: the room list's unread
+ * dot must disappear once the user has read the thread it was raised for.
+ *
+ * Only the visible rooms are watched, so this never grows with the size of the account, and only a room
+ * that is currently flagged is polled.
  */
 @Inject
 @SingleIn(SessionScope::class)
@@ -62,27 +74,47 @@ class RoomThreadUnreadTracker(
     private suspend fun watchRoom(roomId: RoomId) {
         val room = matrixClient.getJoinedRoom(roomId) ?: return
         val threadsListService = room.threadsListService
-        threadsListService.subscribeToItemUpdates()
-            .onStart {
+        // The item flow wakes on a new reply, but not on a receipt, so a flagged room is re-evaluated on
+        // this tick as well — until reading the thread has cleared the flag.
+        val refreshTicks = flow {
+            emit(Unit)
+            while (true) {
+                delay(REFRESH_MS)
+                if (roomId in _roomsWithUnreadThreads.value) emit(Unit)
+            }
+        }
+        combine(
+            threadsListService.subscribeToItemUpdates().onStart {
                 // One page is enough to know whether any thread is unread; the service keeps it updated.
                 threadsListService.paginate()
-            }
-            .collect { items ->
-                val userId = matrixClient.sessionId
-                val metadata: ThreadMetadataMap = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE)
-                    .getOrNull()
-                    ?.let { ThreadMetadataStore.parse(it, roomId.value) }
-                    .orEmpty()
-                val hasUnread = items.any { item ->
-                    val receipt = room.userReadReceiptTimestamp(item.threadId, userId).getOrNull()
-                    val baseline = threadReadBaseline(receipt, metadata[item.threadId]?.readTs)
-                    item.isUnread(baseline)
-                }
-                _roomsWithUnreadThreads.value = if (hasUnread) {
-                    _roomsWithUnreadThreads.value + roomId
-                } else {
-                    _roomsWithUnreadThreads.value - roomId
-                }
-            }
+            },
+            refreshTicks,
+        ) { items, _ -> items }
+            .collect { items -> updateUnreadFlag(roomId, room, items) }
+    }
+
+    private suspend fun updateUnreadFlag(roomId: RoomId, room: JoinedRoom, items: List<ThreadListItem>) {
+        val userId = matrixClient.sessionId
+        val metadata: ThreadMetadataMap = matrixClient.getAccountData(THREAD_METADATA_EVENT_TYPE)
+            .getOrNull()
+            ?.let { ThreadMetadataStore.parse(it, roomId.value) }
+            .orEmpty()
+        val hasUnread = items.any { item ->
+            val threadMetadata = metadata[item.threadId]
+            if (threadMetadata?.markedUnread == true) return@any true
+            val receipt = room.userReadReceiptTimestamp(item.threadId, userId).getOrNull()
+            val baseline = threadReadBaseline(receipt, threadMetadata?.readTs)
+            item.isUnread(baseline)
+        }
+        _roomsWithUnreadThreads.value = if (hasUnread) {
+            _roomsWithUnreadThreads.value + roomId
+        } else {
+            _roomsWithUnreadThreads.value - roomId
+        }
+    }
+
+    companion object {
+        /** How often a flagged room is re-read while its unread thread has not been read yet. */
+        const val REFRESH_MS = 1_000L
     }
 }
