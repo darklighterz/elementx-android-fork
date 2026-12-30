@@ -7,7 +7,7 @@
 
 package io.element.android.features.messages.impl.threads
 
-import io.element.android.features.messages.impl.threads.list.ThreadMetadataMap
+import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.libraries.matrix.api.core.RoomId
 
 class FakeThreadMetadataRepository(

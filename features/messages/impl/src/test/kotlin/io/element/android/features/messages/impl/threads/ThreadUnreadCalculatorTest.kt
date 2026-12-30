@@ -8,8 +8,8 @@
 package io.element.android.features.messages.impl.threads
 
 import com.google.common.truth.Truth.assertThat
-import io.element.android.features.messages.impl.threads.list.ThreadMetadata
-import io.element.android.features.messages.impl.threads.list.ThreadMetadataMap
+import io.element.android.features.messages.api.threads.ThreadMetadata
+import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.features.messages.impl.threads.list.aThreadListItem
 import io.element.android.features.messages.impl.threads.list.aThreadListItemEvent
 import io.element.android.libraries.matrix.api.core.ThreadId

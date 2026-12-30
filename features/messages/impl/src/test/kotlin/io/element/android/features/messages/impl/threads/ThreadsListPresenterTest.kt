@@ -11,8 +11,8 @@ import com.google.common.truth.Truth.assertThat
 import io.element.android.features.messages.impl.fixtures.aTimelineItemContentFactory
 import io.element.android.features.messages.impl.messagesummary.FakeMessageSummaryFormatter
 import io.element.android.features.messages.impl.threads.list.ThreadsListEvent
-import io.element.android.features.messages.impl.threads.list.ThreadMetadata
-import io.element.android.features.messages.impl.threads.list.ThreadMetadataMap
+import io.element.android.features.messages.api.threads.ThreadMetadata
+import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.features.messages.impl.threads.list.ThreadsListPresenter
 import io.element.android.features.messages.impl.threads.list.aThreadListItemEvent
 import io.element.android.libraries.matrix.api.core.ThreadId

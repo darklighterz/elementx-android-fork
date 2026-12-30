@@ -202,6 +202,7 @@ internal fun aRoomListRoomSummary(
     isTombstoned: Boolean = false,
     isSpace: Boolean = false,
     dmUserStatus: DisplayedStatus? = null,
+    hasUnreadThreads: Boolean = false,
 ) = RoomListRoomSummary(
     id = id,
     roomId = RoomId(id),
@@ -226,4 +227,5 @@ internal fun aRoomListRoomSummary(
     isTombstoned = isTombstoned,
     isSpace = isSpace,
     dmUserStatus = dmUserStatus,
+    hasUnreadThreads = hasUnreadThreads,
 )

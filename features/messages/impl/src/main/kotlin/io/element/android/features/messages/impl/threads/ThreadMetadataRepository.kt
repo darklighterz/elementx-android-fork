@@ -8,9 +8,9 @@
 package io.element.android.features.messages.impl.threads
 
 import dev.zacsweers.metro.ContributesBinding
-import io.element.android.features.messages.impl.threads.list.THREAD_METADATA_EVENT_TYPE
-import io.element.android.features.messages.impl.threads.list.ThreadMetadataMap
-import io.element.android.features.messages.impl.threads.list.ThreadMetadataStore
+import io.element.android.features.messages.api.threads.THREAD_METADATA_EVENT_TYPE
+import io.element.android.features.messages.api.threads.ThreadMetadataMap
+import io.element.android.features.messages.api.threads.ThreadMetadataStore
 import io.element.android.libraries.di.RoomScope
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId

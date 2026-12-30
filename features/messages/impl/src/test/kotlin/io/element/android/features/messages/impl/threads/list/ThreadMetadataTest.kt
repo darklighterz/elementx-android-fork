@@ -8,6 +8,13 @@
 package io.element.android.features.messages.impl.threads.list
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.features.messages.api.threads.ThreadMetadata
+import io.element.android.features.messages.api.threads.ThreadMetadataStore
+import io.element.android.features.messages.api.threads.clearMarkedUnread
+import io.element.android.features.messages.api.threads.markUnread
+import io.element.android.features.messages.api.threads.toggleArchived
+import io.element.android.features.messages.api.threads.togglePinned
+import io.element.android.features.messages.api.threads.withTitle
 import io.element.android.libraries.matrix.api.core.ThreadId
 import org.junit.Test
 

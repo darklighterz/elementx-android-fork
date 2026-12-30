@@ -30,7 +30,7 @@ import io.element.android.features.messages.impl.timeline.FakeMarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.MarkAsFullyRead
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.features.messages.impl.threads.FakeThreadMetadataRepository
-import io.element.android.features.messages.impl.threads.list.ThreadMetadata
+import io.element.android.features.messages.api.threads.ThreadMetadata
 import io.element.android.features.messages.impl.threads.ThreadMetadataRepository
 import io.element.android.features.messages.impl.threads.ThreadUnreadCalculator
 import io.element.android.features.messages.impl.timeline.TimelineEvent

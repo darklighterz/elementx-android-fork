@@ -44,15 +44,22 @@ data class RoomListRoomSummary(
     val heroes: ImmutableList<AvatarData>,
     val isSpace: Boolean,
     val dmUserStatus: DisplayedStatus?,
+    /**
+     * At least one thread in this room has an event newer than its read baseline. The SDK's room summary
+     * counts only the main timeline, so a reply inside a thread arrives here from RoomThreadUnreadTracker.
+     */
+    val hasUnreadThreads: Boolean = false,
 ) {
     val isHighlighted = userDefinedNotificationMode != RoomNotificationMode.MUTE &&
         (numberOfUnreadNotifications > 0 || numberOfUnreadMentions > 0) ||
-        isMarkedUnread
+        isMarkedUnread ||
+        hasUnreadThreads
 
     val hasNewContent = numberOfUnreadMessages > 0 ||
         numberOfUnreadMentions > 0 ||
         numberOfUnreadNotifications > 0 ||
-        isMarkedUnread
+        isMarkedUnread ||
+        hasUnreadThreads
 
     fun toInviteData() = InviteData(
         roomId = roomId,

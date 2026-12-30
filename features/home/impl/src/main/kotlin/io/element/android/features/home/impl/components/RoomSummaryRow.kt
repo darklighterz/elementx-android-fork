@@ -392,6 +392,8 @@ internal fun RoomListRoomSummary.unreadIndicatorCount(
     return when {
         // Show only unread notifications when the room is not muted and there are unread notifications
         !isMuted && numberOfUnreadNotifications > 0 -> if (showUnreadCount) numberOfUnreadNotifications else 0
+        // A reply in a thread the user has not opened flags the room the same way an unread message does: a dot.
+        hasUnreadThreads -> 0
         // Otherwise, show a dot for unread messages when showAllActivity is true and there are unread messages
         showAllActivity -> if (numberOfUnreadMessages > 0) 0 else null
         // Or don't display anything

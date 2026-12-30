@@ -1,11 +1,11 @@
 /*
  * Copyright (c) 2026 Element Creations Ltd.
  *
- * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial
  * Please see LICENSE files in the repository root for full details.
  */
 
-package io.element.android.features.messages.impl.threads.list
+package io.element.android.features.messages.api.threads
 
 import io.element.android.libraries.matrix.api.core.ThreadId
 import kotlinx.serialization.json.Json
@@ -50,7 +50,7 @@ data class ThreadMetadata(
 }
 
 /** Account data event type holding [ThreadMetadata] for every room of the logged-in user. */
-internal const val THREAD_METADATA_EVENT_TYPE = "io.element.android.dan.threads"
+const val THREAD_METADATA_EVENT_TYPE = "io.element.android.dan.threads"
 
 typealias ThreadMetadataMap = Map<ThreadId, ThreadMetadata>
 
@@ -65,7 +65,7 @@ typealias ThreadMetadataMap = Map<ThreadId, ThreadMetadata>
  * Every entry point is total: corrupt or foreign account data degrades to "no metadata" instead of
  * crashing the thread list.
  */
-internal object ThreadMetadataStore {
+object ThreadMetadataStore {
     private const val KEY_ROOMS = "rooms"
     private const val KEY_TITLE = "title"
     private const val KEY_PINNED = "pinned"
@@ -163,21 +163,3 @@ private fun ThreadMetadataMap.mutate(
     val updated = transform(this[threadId] ?: ThreadMetadata())
     return if (updated.isDefault) this - threadId else this + (threadId to updated)
 }
-
-/**
- * Splits rows into the two sections the list shows and orders each one **by the date of the thread's last
- * message**, newest first. Pinning marks a thread (pin icon) but does not lift it above a more recent one:
- * the list answers "what was worked on last", and a pin that reordered it would make the date column lie.
- */
-internal fun List<ThreadListRowItem>.splitForDisplay(): ThreadSections {
-    val byLastMessage = compareByDescending<ThreadListRowItem> { it.latestTimestamp }
-    return ThreadSections(
-        active = filterNot { it.isArchived }.sortedWith(byLastMessage),
-        archived = filter { it.isArchived }.sortedWith(byLastMessage),
-    )
-}
-
-internal data class ThreadSections(
-    val active: List<ThreadListRowItem>,
-    val archived: List<ThreadListRowItem>,
-)

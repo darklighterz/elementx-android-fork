@@ -18,6 +18,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
+import io.element.android.features.messages.api.threads.ThreadMetadata
+import io.element.android.features.messages.api.threads.ThreadMetadataMap
+import io.element.android.features.messages.api.threads.clearMarkedUnread
+import io.element.android.features.messages.api.threads.markUnread
+import io.element.android.features.messages.api.threads.toggleArchived
+import io.element.android.features.messages.api.threads.togglePinned
+import io.element.android.features.messages.api.threads.withReadTs
+import io.element.android.features.messages.api.threads.withTitle
 import io.element.android.features.messages.impl.timeline.factories.event.TimelineItemContentFactory
 import io.element.android.features.messages.impl.utils.messagesummary.MessageSummaryFormatter
 import io.element.android.libraries.architecture.Presenter

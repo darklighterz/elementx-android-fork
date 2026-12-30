@@ -22,4 +22,5 @@ dependencies {
     implementation(projects.libraries.mediaviewer.api)
     implementation(projects.libraries.preferences.api)
     api(projects.libraries.textcomposer.impl)
+    implementation(libs.serialization.json)
 }

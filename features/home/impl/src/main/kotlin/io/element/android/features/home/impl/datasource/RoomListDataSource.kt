@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -60,10 +61,12 @@ class RoomListDataSource(
     private val sessionCoroutineScope: CoroutineScope,
     private val dateTimeObserver: DateTimeObserver,
     private val analyticsService: AnalyticsService,
+    private val roomThreadUnreadTracker: RoomThreadUnreadTracker,
 ) {
     init {
         observeNotificationSettings()
         observeDateTimeChanges()
+        observeUnreadThreads()
     }
 
     private val roomList = roomListService.createRoomList(
@@ -121,7 +124,19 @@ class RoomListDataSource(
                 currentRoomList.getOrNull(index)?.roomId
             }
             roomListService.subscribeToVisibleRooms(roomIds)
+            roomThreadUnreadTracker.watch(roomIds)
         }
+    }
+
+    private fun observeUnreadThreads() {
+        // A thread reply arrives without any change to the room's own unread counts, so the flag the
+        // tracker derives has to re-emit the summaries: the room must read as unread for its threads too.
+        roomThreadUnreadTracker.roomsWithUnreadThreads
+            // drop(1): the initial empty set is not a change, and rebuilding on it emitted a summary list
+            // before the first SDK emission arrived.
+            .drop(1)
+            .onEach { rebuildAllRoomSummaries() }
+            .launchIn(sessionCoroutineScope)
     }
 
     @OptIn(FlowPreview::class)
@@ -186,6 +201,10 @@ class RoomListDataSource(
             }
         }
 
+        // The room's own unread counts come from the SDK; unread threads are added here, on the way out.
+        val unreadThreadRooms = roomThreadUnreadTracker.roomsWithUnreadThreads.value
+        val withThreadFlags = roomListRoomSummaries.map { it.copy(hasUnreadThreads = it.roomId in unreadThreadRooms) }
+
         // TODO remove once https://github.com/element-hq/element-x-android/issues/5031 has been confirmed as fixed
         val duplicates = cachingResults.filter { (_, operations) -> operations.size > 1 }
         if (duplicates.isNotEmpty()) {
@@ -197,9 +216,9 @@ class RoomListDataSource(
             )
 
             // Remove duplicates before emitting the new values
-            _roomSummariesFlow.emit(roomListRoomSummaries.distinctBy { it.roomId }.toImmutableList())
+            _roomSummariesFlow.emit(withThreadFlags.distinctBy { it.roomId }.toImmutableList())
         } else {
-            _roomSummariesFlow.emit(roomListRoomSummaries.toImmutableList())
+            _roomSummariesFlow.emit(withThreadFlags.toImmutableList())
         }
     }
 

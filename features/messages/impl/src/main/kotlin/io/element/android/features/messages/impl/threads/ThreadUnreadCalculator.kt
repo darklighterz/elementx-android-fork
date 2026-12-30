@@ -8,6 +8,8 @@
 package io.element.android.features.messages.impl.threads
 
 import dev.zacsweers.metro.Inject
+import io.element.android.features.messages.api.threads.isUnread
+import io.element.android.features.messages.api.threads.threadReadBaseline
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
@@ -25,6 +27,7 @@ import kotlinx.coroutines.coroutineScope
  * - **the room's main-timeline receipt is not used.** Reading the room advances it to now, so a fallback to
  *   it marked every thread read at the moment the thread list was opened to look for unread ones — a reply
  *   nobody had opened never showed as unread. A thread that was never opened and has replies is unread.
+ * The rule itself lives in [isUnread], shared with the room list's per-room thread flag.
  * Receipts are never cached here: the caller recomputes on every list emission, so a new reply or a fresh
  * read receipt is picked up immediately.
  */
@@ -37,13 +40,11 @@ class ThreadUnreadCalculator(
     suspend fun unreadThreadIds(items: List<ThreadListItem>): Set<ThreadId> = coroutineScope {
         val userId = matrixClient.sessionId
         val metadata = threadMetadataRepository.read(room.roomId)
-        items.filter { it.numberOfReplies > 0L }.map { item ->
+        items.map { item ->
             async {
-                val threadId = item.threadId
-                val latestTimestamp = item.latestEvent?.timestamp ?: item.rootEvent.timestamp
-                val receipt = room.userReadReceiptTimestamp(threadId, userId).getOrNull()
-                val baseline = listOfNotNull(receipt, metadata[threadId]?.readTs).maxOrNull()
-                if (baseline == null || latestTimestamp > baseline) threadId else null
+                val receipt = room.userReadReceiptTimestamp(item.threadId, userId).getOrNull()
+                val baseline = threadReadBaseline(receipt, metadata[item.threadId]?.readTs)
+                item.threadId.takeIf { item.isUnread(baseline) }
             }
         }.awaitAll().filterNotNull().toSet()
     }
