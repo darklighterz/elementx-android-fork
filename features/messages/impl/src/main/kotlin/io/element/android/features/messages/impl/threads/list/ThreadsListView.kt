@@ -202,7 +202,10 @@ fun ThreadsListView(
                 itemsIndexed(state.threads, key = { _, row -> row.item.threadId }) { index, row ->
                     ThreadListItemRow(
                         threadItem = row,
-                        onClick = onThreadClick,
+                        onClick = { threadId ->
+                            state.eventSink(ThreadsListEvent.ThreadOpened(threadId))
+                            onThreadClick(threadId)
+                        },
                         onLongClick = { state.eventSink(ThreadsListEvent.ShowActions(row.item.threadId)) },
                     )
 
@@ -222,7 +225,10 @@ fun ThreadsListView(
                         items(state.archivedThreads, key = { it.item.threadId }) { row ->
                             ThreadListItemRow(
                                 threadItem = row,
-                                onClick = onThreadClick,
+                                onClick = { threadId ->
+                                    state.eventSink(ThreadsListEvent.ThreadOpened(threadId))
+                                    onThreadClick(threadId)
+                                },
                                 onLongClick = { state.eventSink(ThreadsListEvent.ShowActions(row.item.threadId)) },
                             )
                             HorizontalDivider()
@@ -347,6 +353,23 @@ private fun ThreadActionsSheet(state: ThreadsListState) {
                 stringResource(R.string.screen_threads_list_action_pin)
             },
             onClick = { state.eventSink(ThreadsListEvent.TogglePin(threadId)) },
+        )
+        ThreadActionRow(
+            icon = null,
+            text = if (row.isUnread) {
+                stringResource(R.string.screen_threads_list_action_mark_read)
+            } else {
+                stringResource(R.string.screen_threads_list_action_mark_unread)
+            },
+            onClick = {
+                state.eventSink(
+                    if (row.isUnread) {
+                        ThreadsListEvent.MarkRead(threadId)
+                    } else {
+                        ThreadsListEvent.MarkUnread(threadId)
+                    }
+                )
+            },
         )
         ThreadActionRow(
             icon = null,

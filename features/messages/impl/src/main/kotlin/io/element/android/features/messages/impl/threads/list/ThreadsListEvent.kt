@@ -23,6 +23,15 @@ sealed interface ThreadsListEvent {
 
     data class TogglePin(val threadId: ThreadId) : ThreadsListEvent
 
+    /** Force the thread to read as unread until it is opened again. */
+    data class MarkUnread(val threadId: ThreadId) : ThreadsListEvent
+
+    /** Mark the thread read without opening it: clears the unread mark and advances its read receipt. */
+    data class MarkRead(val threadId: ThreadId) : ThreadsListEvent
+
+    /** The user opened the thread: drop the unread mark (the thread timeline sends the receipt). */
+    data class ThreadOpened(val threadId: ThreadId) : ThreadsListEvent
+
     /** Open or close the thread finder. Opening drains pages so the filter covers the whole list. */
     data object ToggleSearch : ThreadsListEvent
     data class SearchQueryChange(val query: String) : ThreadsListEvent

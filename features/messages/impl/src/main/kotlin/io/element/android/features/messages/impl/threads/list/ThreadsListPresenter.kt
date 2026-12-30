@@ -29,6 +29,7 @@ import io.element.android.features.messages.impl.threads.ThreadUnreadCalculator
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
+import io.element.android.libraries.matrix.api.timeline.ReceiptType
 import io.element.android.libraries.matrix.ui.model.getAvatarData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -64,6 +65,9 @@ class ThreadsListPresenter(
         var renamingThreadId by remember { mutableStateOf<ThreadId?>(null) }
         var isSearchActive by remember { mutableStateOf(false) }
         var searchQuery by remember { mutableStateOf("") }
+        // Threads read or opened in this screen session, so the dot clears before the next list emission
+        // brings a fresh receipt; reset whenever the rows change (a new message must re-flag them).
+        var locallyRead by remember { mutableStateOf(emptySet<ThreadId>()) }
 
         LaunchedEffect(threadMetadataRepository, roomId) {
             metadata = threadMetadataRepository.read(roomId)
@@ -128,6 +132,7 @@ class ThreadsListPresenter(
         // Unread is computed from receipts on every list emission (never cached), because the
         // SDK's thread list item has no unread flag.
         val unreadThreadIds by produceState(initialValue = emptySet<ThreadId>(), key1 = rows) {
+            locallyRead = emptySet()
             value = threadUnreadCalculator.unreadThreadIds(rows.map { it.item })
         }
 
@@ -138,14 +143,17 @@ class ThreadsListPresenter(
         }
 
         // Merge the client-side metadata in, then split into the two sections the list renders.
-        val allSections = remember(rows, metadata, unreadThreadIds) {
+        val allSections = remember(rows, metadata, unreadThreadIds, locallyRead) {
             rows.map { row ->
                 val threadMetadata = metadata[row.item.threadId] ?: ThreadMetadata()
+                val threadId = row.item.threadId
                 row.copy(
                     title = threadMetadata.title,
                     isPinned = threadMetadata.isPinned,
                     isArchived = threadMetadata.isArchived,
-                    isUnread = row.item.threadId in unreadThreadIds,
+                    // Unread while the newest event is past the read receipt (or the thread was explicitly
+                    // marked unread), unless this screen session has already read/opened it.
+                    isUnread = threadMetadata.markedUnread || (threadId in unreadThreadIds && threadId !in locallyRead),
                 )
             }.splitForDisplay()
         }
@@ -203,6 +211,32 @@ class ThreadsListPresenter(
                     saveMetadata(metadata.toggleArchived(event.threadId))
                 }
                 ThreadsListEvent.ToggleShowArchived -> showArchived = !showArchived
+                is ThreadsListEvent.MarkUnread -> {
+                    actionsThreadId = null
+                    locallyRead = locallyRead - event.threadId
+                    saveMetadata(metadata.markUnread(event.threadId))
+                }
+                is ThreadsListEvent.MarkRead -> {
+                    actionsThreadId = null
+                    locallyRead = locallyRead + event.threadId
+                    val threadId = event.threadId
+                    val latestEventId = rows.firstOrNull { it.item.threadId == threadId }?.item?.latestEvent?.eventId
+                    if (metadata[threadId]?.markedUnread == true) {
+                        saveMetadata(metadata.clearMarkedUnread(threadId))
+                    }
+                    if (latestEventId != null) {
+                        coroutineScope.launch {
+                            room.sendReadReceipt(threadId = threadId, eventId = latestEventId, receiptType = ReceiptType.READ)
+                                .onFailure { Timber.w(it, "Failed to send read receipt for thread $threadId") }
+                        }
+                    }
+                }
+                is ThreadsListEvent.ThreadOpened -> {
+                    locallyRead = locallyRead + event.threadId
+                    if (metadata[event.threadId]?.markedUnread == true) {
+                        saveMetadata(metadata.clearMarkedUnread(event.threadId))
+                    }
+                }
                 ThreadsListEvent.ToggleSearch -> {
                     isSearchActive = !isSearchActive
                     if (!isSearchActive) searchQuery = ""

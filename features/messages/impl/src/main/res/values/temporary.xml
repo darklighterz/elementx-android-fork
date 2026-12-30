@@ -40,6 +40,8 @@
     <string name="screen_threads_list_action_archive">Archive</string>
     <string name="screen_threads_list_action_unarchive">Restore</string>
     <string name="screen_threads_list_a11y_pinned">Pinned</string>
+    <string name="screen_threads_list_action_mark_unread">Mark as unread</string>
+    <string name="screen_threads_list_action_mark_read">Mark as read</string>
     <string name="screen_threads_list_rename_title">Name this thread</string>
     <string name="screen_threads_list_rename_placeholder">e.g. Ring twin — GATT mapping</string>
     <string name="screen_threads_list_search_title">Search threads</string>

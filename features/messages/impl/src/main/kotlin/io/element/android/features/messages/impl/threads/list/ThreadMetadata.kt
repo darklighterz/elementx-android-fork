@@ -30,8 +30,14 @@ data class ThreadMetadata(
     val title: String? = null,
     val isPinned: Boolean = false,
     val isArchived: Boolean = false,
+    /**
+     * Set by "Mark as unread" and cleared by opening the thread or marking it read. Receipts can only move
+     * forward, so an explicitly unread thread needs this client-side flag on top of the receipt-derived
+     * unread state; it syncs with the rest of the blob.
+     */
+    val markedUnread: Boolean = false,
 ) {
-    val isDefault: Boolean get() = title.isNullOrBlank() && !isPinned && !isArchived
+    val isDefault: Boolean get() = title.isNullOrBlank() && !isPinned && !isArchived && !markedUnread
 }
 
 /** Account data event type holding [ThreadMetadata] for every room of the logged-in user. */
@@ -55,6 +61,7 @@ internal object ThreadMetadataStore {
     private const val KEY_TITLE = "title"
     private const val KEY_PINNED = "pinned"
     private const val KEY_ARCHIVED = "archived"
+    private const val KEY_UNREAD = "unread"
 
     fun parse(json: String?, roomId: String): ThreadMetadataMap {
         if (json.isNullOrBlank()) return emptyMap()
@@ -69,6 +76,7 @@ internal object ThreadMetadataStore {
                 title = content[KEY_TITLE].asStringOrNull(),
                 isPinned = content[KEY_PINNED].asBooleanOrNull() == true,
                 isArchived = content[KEY_ARCHIVED].asBooleanOrNull() == true,
+                markedUnread = content[KEY_UNREAD].asBooleanOrNull() == true,
             )
         }.toMap()
     }
@@ -88,6 +96,7 @@ internal object ThreadMetadataStore {
                             value.title?.takeIf { it.isNotBlank() }?.let { put(KEY_TITLE, JsonPrimitive(it)) }
                             if (value.isPinned) put(KEY_PINNED, JsonPrimitive(true))
                             if (value.isArchived) put(KEY_ARCHIVED, JsonPrimitive(true))
+                            if (value.markedUnread) put(KEY_UNREAD, JsonPrimitive(true))
                         })
                     }
                 })
@@ -115,6 +124,16 @@ fun ThreadMetadataMap.toggleArchived(threadId: ThreadId): ThreadMetadataMap = mu
     it.copy(isArchived = !it.isArchived)
 }
 
+/** Mark a thread unread: it stays unread until it is opened or explicitly marked read. */
+fun ThreadMetadataMap.markUnread(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
+    it.copy(markedUnread = true)
+}
+
+/** Drop the explicit unread mark (a read receipt is what actually advances the receipt-derived state). */
+fun ThreadMetadataMap.clearMarkedUnread(threadId: ThreadId): ThreadMetadataMap = mutate(threadId) {
+    it.copy(markedUnread = false)
+}
+
 private fun ThreadMetadataMap.mutate(
     threadId: ThreadId,
     transform: (ThreadMetadata) -> ThreadMetadata,
@@ -124,16 +143,15 @@ private fun ThreadMetadataMap.mutate(
 }
 
 /**
- * Splits rows into the two sections the list shows and orders each one.
- *
- * Pinned first, then most recently active — "what I am working on" above "what happened recently", which
- * is the ordering the SDK's own recency list cannot express because it knows nothing about pins.
+ * Splits rows into the two sections the list shows and orders each one **by the date of the thread's last
+ * message**, newest first. Pinning marks a thread (pin icon) but does not lift it above a more recent one:
+ * the list answers "what was worked on last", and a pin that reordered it would make the date column lie.
  */
 internal fun List<ThreadListRowItem>.splitForDisplay(): ThreadSections {
-    val comparator = compareByDescending<ThreadListRowItem> { it.isPinned }.thenByDescending { it.latestTimestamp }
+    val byLastMessage = compareByDescending<ThreadListRowItem> { it.latestTimestamp }
     return ThreadSections(
-        active = filterNot { it.isArchived }.sortedWith(comparator),
-        archived = filter { it.isArchived }.sortedWith(comparator),
+        active = filterNot { it.isArchived }.sortedWith(byLastMessage),
+        archived = filter { it.isArchived }.sortedWith(byLastMessage),
     )
 }
 

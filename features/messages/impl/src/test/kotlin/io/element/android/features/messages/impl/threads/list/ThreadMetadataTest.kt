@@ -37,10 +37,10 @@ class ThreadMetadataTest {
     }
 
     @Test
-    fun `update then parse - round trips title, pin and archive`() {
+    fun `update then parse - round trips title, pin, archive and unread mark`() {
         val metadata = mapOf(
             THREAD_A to ThreadMetadata(title = "Ring twin — GATT mapping", isPinned = true),
-            THREAD_B to ThreadMetadata(isArchived = true),
+            THREAD_B to ThreadMetadata(isArchived = true, markedUnread = true),
         )
 
         val json = ThreadMetadataStore.update(json = null, roomId = ROOM_ID, metadata = metadata)
@@ -85,20 +85,25 @@ class ThreadMetadataTest {
         val titled = emptyMap<ThreadId, ThreadMetadata>().withTitle(THREAD_A, "  Named  ")
         assertThat(titled).containsExactly(THREAD_A, ThreadMetadata(title = "Named"))
         assertThat(titled.withTitle(THREAD_A, "")).isEmpty()
+
+        val unread = emptyMap<ThreadId, ThreadMetadata>().markUnread(THREAD_A)
+        assertThat(unread).containsExactly(THREAD_A, ThreadMetadata(markedUnread = true))
+        assertThat(unread.clearMarkedUnread(THREAD_A)).isEmpty()
     }
 
     @Test
-    fun `splitForDisplay - pinned first, then most recent, archived kept apart`() {
+    fun `splitForDisplay - ordered by date of last message, pinned does not jump the queue`() {
         val rows = listOf(
             aThreadListRowItem(threadId = ThreadId("\$t1"), latestTimestamp = 300),
             aThreadListRowItem(threadId = ThreadId("\$t2"), latestTimestamp = 100, isPinned = true),
             aThreadListRowItem(threadId = ThreadId("\$t3"), latestTimestamp = 200),
             aThreadListRowItem(threadId = ThreadId("\$t4"), latestTimestamp = 400, isArchived = true),
+            aThreadListRowItem(threadId = ThreadId("\$t5"), latestTimestamp = 500, isArchived = true),
         )
 
         val sections = rows.splitForDisplay()
 
-        assertThat(sections.active.map { it.item.threadId.value }).containsExactly("\$t2", "\$t1", "\$t3").inOrder()
-        assertThat(sections.archived.map { it.item.threadId.value }).containsExactly("\$t4")
+        assertThat(sections.active.map { it.item.threadId.value }).containsExactly("\$t1", "\$t3", "\$t2").inOrder()
+        assertThat(sections.archived.map { it.item.threadId.value }).containsExactly("\$t5", "\$t4").inOrder()
     }
 }

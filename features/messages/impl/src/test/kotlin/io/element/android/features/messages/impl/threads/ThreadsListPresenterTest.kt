@@ -118,6 +118,29 @@ class ThreadsListPresenterTest {
         }
     }
 
+    @Test
+    fun `present - mark as unread, and opening the thread clears the mark`() = runTest {
+        val threadId = ThreadId("\$thread-a")
+        val threadsListService = FakeThreadsListService(
+            paginationStatus = MutableStateFlow(ThreadListPaginationStatus.Idle(hasMoreToLoad = false)),
+        )
+        val room = FakeJoinedRoom(threadsListService = threadsListService)
+        createThreadsListPresenter(room = room).test {
+            threadsListService.emit(listOf(aThreadListItem(threadId = threadId, numberOfReplies = 0)))
+            val listed = consumeItemsUntilPredicate { it.threads.isNotEmpty() }.last()
+            assertThat(listed.threads.single().isUnread).isFalse()
+
+            listed.eventSink(ThreadsListEvent.MarkUnread(threadId))
+            val marked = consumeItemsUntilPredicate { it.threads.singleOrNull()?.isUnread == true }.last()
+            assertThat(marked.threads.single().isUnread).isTrue()
+
+            marked.eventSink(ThreadsListEvent.ThreadOpened(threadId))
+            val opened = consumeItemsUntilPredicate { it.threads.singleOrNull()?.isUnread == false }.last()
+            assertThat(opened.threads.single().isUnread).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createThreadsListPresenter(
         room: FakeJoinedRoom = FakeJoinedRoom(),
         metadata: ThreadMetadataMap = emptyMap(),
