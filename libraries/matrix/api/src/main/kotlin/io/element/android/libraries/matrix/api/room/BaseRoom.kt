@@ -256,6 +256,12 @@ interface BaseRoom : Closeable {
     suspend fun userReadReceiptTimestamp(threadId: ThreadId?, userId: UserId): Result<Long?>
 
     /**
+     * Send a read receipt for [eventId] on the thread [threadId], or on the room's main timeline when
+     * [threadId] is null. Used to mark a thread read from the thread list without opening it.
+     */
+    suspend fun sendReadReceipt(threadId: ThreadId?, eventId: EventId, receiptType: ReceiptType): Result<Unit>
+
+    /**
      * Destroy the room and release all resources associated to it.
      */
     fun destroy()
