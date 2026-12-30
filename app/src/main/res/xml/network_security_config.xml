@@ -35,6 +35,12 @@
              192.168.0.x router is retired. -->
         <domain includeSubdomains="false">192.168.0.44</domain>
         <domain includeSubdomains="false">192.168.8.175</domain>
+        <!-- The LAN update host as the phone reaches it: the old 192.168.0.x router on 192.168.0.254
+             (port-forwarded to the build host) and the GL-MT1300 on 192.168.8.1. The updater speaks
+             plain http to the LAN, so a host missing here fails with "Cleartext HTTP traffic to … is
+             not permitted" — add every update host address the phone is configured with. -->
+        <domain includeSubdomains="false">192.168.0.254</domain>
+        <domain includeSubdomains="false">192.168.8.1</domain>
 
         <!-- Domains below are imported from rustls-platform-verifier 0.2.0 by tools/dependencies/update_rustls_platform_verifier.py -->
         <!-- They are needed to fetch the certificate revocation lists over cleartext -->
