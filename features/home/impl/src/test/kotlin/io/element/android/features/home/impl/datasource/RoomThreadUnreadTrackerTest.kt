@@ -28,20 +28,20 @@ import org.junit.Test
 
 class RoomThreadUnreadTrackerTest {
     @Test
-    fun `a room flagged for an unread thread clears once the thread's own receipt moves past the reply`() = runTest {
-        var receiptTs: Long? = null
+    fun `a room flagged for a thread reply clears once the thread's own receipt moves past the reply`() = runTest {
+        var threadReceipt: Long? = null
         val threadsListService = FakeThreadsListService()
-        val tracker = aTracker(threadsListService, receiptTs = { receiptTs })
+        val tracker = aTracker(threadsListService, threadReceipt = { threadReceipt })
         tracker.watch(listOf(A_ROOM_ID))
 
-        // A reply inside an unopened thread arrives: no thread receipt -> the room is flagged unread.
+        // A reply inside an unopened thread arrives: no receipt -> the room is flagged unread.
         threadsListService.emit(listOf(aThreadItem(rootId = "\$thread-root", latestTs = 200L)))
         runCurrent()
         assertThat(tracker.roomsWithUnreadThreads.value).containsExactly(A_ROOM_ID)
 
         // Reading the thread sends the thread's receipt, which is NOT a thread-list item update. Without
         // the re-read the flag never cleared and the room stayed unread until some other thread moved.
-        receiptTs = 300L
+        threadReceipt = 300L
         advanceTimeBy(RoomThreadUnreadTracker.REFRESH_MS + 1)
         runCurrent()
         assertThat(tracker.roomsWithUnreadThreads.value).isEmpty()
@@ -53,21 +53,28 @@ class RoomThreadUnreadTrackerTest {
     }
 
     @Test
-    fun `a thread marked unread from the thread list flags the room`() = runTest {
+    fun `reading the room's main timeline clears a thread's flag, because the thread summary previews the reply`() = runTest {
+        var roomReceipt: Long? = null
         val threadsListService = FakeThreadsListService()
-        val metadata = """{"rooms":{"${A_ROOM_ID.value}":{"${'$'}thread-root":{"unread":true}}}}"""
-        val tracker = aTracker(threadsListService, receiptTs = { 900L }, metadataJson = metadata)
+        val tracker = aTracker(threadsListService, roomReceipt = { roomReceipt })
         tracker.watch(listOf(A_ROOM_ID))
 
         threadsListService.emit(listOf(aThreadItem(rootId = "\$thread-root", latestTs = 200L)))
         runCurrent()
         assertThat(tracker.roomsWithUnreadThreads.value).containsExactly(A_ROOM_ID)
+
+        // The user read the room (not the thread): the main-timeline receipt passes the reply, so the room
+        // must not stay flagged unread for a reply the summary already showed.
+        roomReceipt = 300L
+        advanceTimeBy(RoomThreadUnreadTracker.REFRESH_MS + 1)
+        runCurrent()
+        assertThat(tracker.roomsWithUnreadThreads.value).isEmpty()
     }
 
     @Test
     fun `a room with only read threads is not flagged`() = runTest {
         val threadsListService = FakeThreadsListService()
-        val tracker = aTracker(threadsListService, receiptTs = { 300L })
+        val tracker = aTracker(threadsListService, roomReceipt = { 300L }, threadReceipt = { 300L })
         tracker.watch(listOf(A_ROOM_ID))
 
         threadsListService.emit(listOf(aThreadItem(rootId = "\$thread-root", latestTs = 200L)))
@@ -77,11 +84,14 @@ class RoomThreadUnreadTrackerTest {
 
     private fun TestScope.aTracker(
         threadsListService: FakeThreadsListService,
-        receiptTs: (Long?) -> Long? = { null },
+        roomReceipt: () -> Long? = { null },
+        threadReceipt: () -> Long? = { null },
         metadataJson: String? = null,
     ): RoomThreadUnreadTracker {
         val baseRoom = FakeBaseRoom(
-            userReadReceiptTimestampResult = { _, _ -> Result.success(receiptTs(null)) },
+            userReadReceiptTimestampResult = { threadId, _ ->
+                Result.success(if (threadId == null) roomReceipt() else threadReceipt())
+            },
         )
         val joinedRoom = FakeJoinedRoom(baseRoom = baseRoom, threadsListService = threadsListService)
         val matrixClient = FakeMatrixClient(

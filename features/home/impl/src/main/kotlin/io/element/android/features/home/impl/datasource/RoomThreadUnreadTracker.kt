@@ -13,7 +13,6 @@ import io.element.android.features.messages.api.threads.THREAD_METADATA_EVENT_TY
 import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.features.messages.api.threads.ThreadMetadataStore
 import io.element.android.features.messages.api.threads.isUnread
-import io.element.android.features.messages.api.threads.threadReadBaseline
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
 import io.element.android.libraries.matrix.api.MatrixClient
@@ -35,15 +34,18 @@ import kotlinx.coroutines.launch
  *
  * The SDK's room summary carries no thread notification count: `numUnreadNotifications` only covers the main
  * timeline, so a reply inside a thread never flagged the room in the list. This follows the thread list of
- * the rooms the user can see and applies the same rule the room's own thread list uses
- * ([isUnread]): a thread is unread when its newest event is newer than its read baseline (its own receipt or
- * the stored `readTs`), and never because the room's main timeline was read. A thread the user explicitly
- * marked unread counts too, exactly as its row in the thread list does.
+ * the rooms the user can see and flags the room when a thread's newest reply is newer than every baseline
+ * that could have shown it to the user:
+ * - the thread's own read receipt (opening the thread),
+ * - the stored `readTs` ("mark as read" from the thread list),
+ * - **the room's main-timeline receipt** — each thread summary in the main timeline previews the thread's
+ *   latest reply, so once the user has read the room that reply has been seen, and the room row's unread
+ *   dot must clear on reading the room. (The thread list keeps its stricter rule: a thread there stays
+ *   unread until the thread itself is opened.)
  *
- * Reading a thread sends the thread's own receipt, and "mark as read" stores a `readTs`; **neither is a
- * thread-list item update**, so the items flow does not emit and a flag computed only from it never cleared.
- * That is why a flagged room is re-evaluated every [REFRESH_MS] until it is read: the room list's unread
- * dot must disappear once the user has read the thread it was raised for.
+ * Reading a thread sends the thread's own receipt and "mark as read" stores a `readTs`; **neither is a
+ * thread-list item update**, so the items flow does not emit on a read. A flagged room is therefore
+ * re-evaluated every [REFRESH_MS] until it clears.
  *
  * Only the visible rooms are watched, so this never grows with the size of the account, and only a room
  * that is currently flagged is polled.
@@ -99,11 +101,11 @@ class RoomThreadUnreadTracker(
             .getOrNull()
             ?.let { ThreadMetadataStore.parse(it, roomId.value) }
             .orEmpty()
+        val mainReceipt = room.userReadReceiptTimestamp(threadId = null, userId).getOrNull()
         val hasUnread = items.any { item ->
             val threadMetadata = metadata[item.threadId]
-            if (threadMetadata?.markedUnread == true) return@any true
             val receipt = room.userReadReceiptTimestamp(item.threadId, userId).getOrNull()
-            val baseline = threadReadBaseline(receipt, threadMetadata?.readTs)
+            val baseline = listOfNotNull(receipt, threadMetadata?.readTs, mainReceipt).maxOrNull()
             item.isUnread(baseline)
         }
         _roomsWithUnreadThreads.value = if (hasUnread) {
