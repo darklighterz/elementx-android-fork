@@ -17,7 +17,7 @@
 > Fork changes (branch `main`): threads as durable sessions — pinned section above the date-ordered
 > list, last-activity dates and unread that use the true reply timestamp rather than the SDK's
 > root-clamped one, client-side mark unread, thread titles; an in-room message search entry point;
-> and an updater that checks this branch's `manifest.json` for new builds (APK on the `latest` release).
+> and an updater that checks this branch's `manifest.json` for new builds (APK on the `rolling` release).
 
 
 Element X Android is the next-generation [Matrix](https://matrix.org/) client provided by [Element](https://element.io/).
