@@ -82,10 +82,24 @@ class ThreadsListPresenter(
         }
 
         val rows by produceState(initialValue = persistentListOf(), key1 = threadsListService) {
+            var hasShownRows = false
             threadsListService.subscribeToItemUpdates()
-                .onStart { threadsListService.paginate() }
+                .onStart {
+                    // The SDK fills an item's latest event from the thread summary bundled with the
+                    // page it fetched and afterwards updates it only from the room's live event cache,
+                    // so a long-lived service keeps a stale latest event — and the list sorts and dates
+                    // rows by it. Refetch page one from the server every time this screen is opened:
+                    // reset() clears the cached items and the pagination token, paginate() loads them
+                    // fresh (the server orders threads by most recent activity).
+                    threadsListService.reset()
+                    threadsListService.paginate()
+                }
                 .collect { items ->
                     Timber.d("Received thread list update with ${items.size} items")
+                    // reset() empties the list for a moment while page one reloads: keep the rows on
+                    // screen rather than flashing the empty state.
+                    if (items.isEmpty() && hasShownRows) return@collect
+                    if (items.isNotEmpty()) hasShownRows = true
                     value = items.map { item ->
                         val rootTimelineEvent = item.rootEvent.content?.let {
                             timelineItemContentFactory.create(
