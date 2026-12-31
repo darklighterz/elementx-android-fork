@@ -53,20 +53,50 @@ class RoomThreadUnreadTrackerTest {
     }
 
     @Test
-    fun `reading the room's main timeline clears a thread's flag, because the thread summary previews the reply`() = runTest {
-        var roomReceipt: Long? = null
+    fun `an old thread with no receipt is seeded read once, and a new reply to it flags the room again`() = runTest {
+        var roomReceipt: Long? = 300L
+        var threadReceipt: Long? = null
+        val saved = mutableListOf<String>()
         val threadsListService = FakeThreadsListService()
-        val tracker = aTracker(threadsListService, roomReceipt = { roomReceipt })
+        val tracker = aTracker(
+            threadsListService,
+            roomReceipt = { roomReceipt },
+            threadReceipt = { threadReceipt },
+            onSetAccountData = { saved += it },
+        )
         tracker.watch(listOf(A_ROOM_ID))
 
+        // Migration: thread with no thread receipt whose newest event predates the user's last room read.
         threadsListService.emit(listOf(aThreadItem(rootId = "\$thread-root", latestTs = 200L)))
+        runCurrent()
+        assertThat(tracker.roomsWithUnreadThreads.value).isEmpty()
+        assertThat(saved).hasSize(1)
+        assertThat(saved.single()).contains("\"readTs\":200")
+
+        // A reply arrives after that seed, and the user reads the room (not the thread): the room receipt
+        // moving past the reply must NOT clear the flag — reading the room is not reading the thread.
+        roomReceipt = 500L
+        threadsListService.emit(listOf(aThreadItem(rootId = "\$thread-root", latestTs = 400L)))
+        runCurrent()
+        assertThat(tracker.roomsWithUnreadThreads.value).containsExactly(A_ROOM_ID)
+        advanceTimeBy(RoomThreadUnreadTracker.REFRESH_MS + 1)
         runCurrent()
         assertThat(tracker.roomsWithUnreadThreads.value).containsExactly(A_ROOM_ID)
 
-        // The user read the room (not the thread): the main-timeline receipt passes the reply, so the room
-        // must not stay flagged unread for a reply the summary already showed.
-        roomReceipt = 300L
+        // Opening the thread sends its own receipt, which clears the flag on the next tick.
+        threadReceipt = 450L
         advanceTimeBy(RoomThreadUnreadTracker.REFRESH_MS + 1)
+        runCurrent()
+        assertThat(tracker.roomsWithUnreadThreads.value).isEmpty()
+    }
+
+    @Test
+    fun `a thread with my own newest message does not flag the room`() = runTest {
+        val threadsListService = FakeThreadsListService()
+        val tracker = aTracker(threadsListService)
+        tracker.watch(listOf(A_ROOM_ID))
+
+        threadsListService.emit(listOf(aThreadItem(rootId = "\$thread-root", latestTs = 200L, isOwn = true)))
         runCurrent()
         assertThat(tracker.roomsWithUnreadThreads.value).isEmpty()
     }
@@ -87,6 +117,7 @@ class RoomThreadUnreadTrackerTest {
         roomReceipt: () -> Long? = { null },
         threadReceipt: () -> Long? = { null },
         metadataJson: String? = null,
+        onSetAccountData: (String) -> Unit = {},
     ): RoomThreadUnreadTracker {
         val baseRoom = FakeBaseRoom(
             userReadReceiptTimestampResult = { threadId, _ ->
@@ -94,20 +125,27 @@ class RoomThreadUnreadTrackerTest {
             },
         )
         val joinedRoom = FakeJoinedRoom(baseRoom = baseRoom, threadsListService = threadsListService)
+        // Model the account-data round trip: what the tracker seeds must be what it reads back next time.
+        var storedAccountData = metadataJson
         val matrixClient = FakeMatrixClient(
-            getAccountDataLambda = { Result.success(metadataJson) },
+            getAccountDataLambda = { Result.success(storedAccountData) },
+            setAccountDataLambda = { _, content ->
+                storedAccountData = content
+                onSetAccountData(content)
+                Result.success(Unit)
+            },
         ).apply {
             givenGetRoomResult(A_ROOM_ID, joinedRoom)
         }
         return RoomThreadUnreadTracker(matrixClient, backgroundScope)
     }
 
-    private fun aThreadItem(rootId: String, latestTs: Long): ThreadListItem {
+    private fun aThreadItem(rootId: String, latestTs: Long, isOwn: Boolean = false): ThreadListItem {
         val event = ThreadListItemEvent(
             eventId = EventId(rootId),
-            senderId = UserId("@a-user-id:server"),
+            senderId = UserId(if (isOwn) "@me:server" else "@a-user-id:server"),
             senderProfile = ProfileDetails.Unavailable,
-            isOwn = false,
+            isOwn = isOwn,
             content = null,
             timestamp = latestTs,
         )

@@ -124,11 +124,18 @@ class RoomListDataSource(
                 currentRoomList.getOrNull(index)?.roomId
             }
             roomListService.subscribeToVisibleRooms(roomIds)
-            roomThreadUnreadTracker.watch(roomIds)
         }
     }
 
     private fun observeUnreadThreads() {
+        // Every room, not the visible or filtered slice: under the "Unread" filter a room whose only unread
+        // is a thread is not in the list at all, so watching that list meant the room could never be flagged.
+        roomListService.allRooms.summaries
+            .onEach { summaries ->
+                roomThreadUnreadTracker.watch(summaries.map { it.roomId })
+            }
+            .launchIn(sessionCoroutineScope)
+
         // A thread reply arrives without any change to the room's own unread counts, so the flag the
         // tracker derives has to re-emit the summaries: the room must read as unread for its threads too.
         roomThreadUnreadTracker.roomsWithUnreadThreads
