@@ -30,6 +30,8 @@ Compared to the previous-generation [Element Classic](https://github.com/element
 
 <!--- TOC -->
 
+* [Install this fork](#install-this-fork)
+* [Notifications with ntfy](#notifications-with-ntfy)
 * [Screenshots](#screenshots)
 * [Translations](#translations)
 * [Rust SDK](#rust-sdk)
@@ -41,6 +43,26 @@ Compared to the previous-generation [Element Classic](https://github.com/element
 * [Copyright and License](#copyright-and-license)
 
 <!--- END -->
+
+## Install this fork
+
+The prebuilt APK is attached to the [`rolling` release](https://github.com/darklighterz/elementx-android-fork/releases/tag/rolling) as `elementx.apk` — the `fdroid` flavour for `arm64-v8a` (~140 MB). It is a release asset, not a file in the repository; each publish replaces it.
+
+1. On the phone, open <https://github.com/darklighterz/elementx-android-fork/releases/download/rolling/elementx.apk> and download it.
+2. Allow installing unknown apps for the browser or file manager when asked, then open the APK and install. The package is `io.element.android.x` (label "Element X") and is signed with this project's test keystore, so an official Element X or F-Droid install has to be removed first.
+3. Updates from the app: **Settings → About → App updates**. The default update source is this branch's manifest, `https://raw.githubusercontent.com/darklighterz/elementx-android-fork/main/manifest.json`. **Check for updates** compares the installed APK's sha256 with the manifest; **Download and verify** checks the downloaded file's sha256 before handing it to the system installer.
+4. From source: `./gradlew :app:assembleFdroidRelease` (see [Build instructions](#build-instructions)).
+
+## Notifications with ntfy
+
+This fork builds the `fdroid` flavour, which uses UnifiedPush instead of Firebase / Google Play Services, so notifications need a UnifiedPush distributor app. The tested setup is **ntfy**:
+
+1. Install **ntfy** from [F-Droid](https://f-droid.org/packages/io.heckel.ntfy/) or Google Play.
+2. Open ntfy and allow notifications; pick the server (the default `https://ntfy.sh` works, and a self-hosted ntfy server works too).
+3. Open Element X → **Settings → Notifications** and enable notifications. If a distributor is requested, choose **ntfy**. If the app reports no distributor available, check that ntfy is installed and exempt from battery optimisation.
+4. Element X then registers a pusher with your homeserver: the UnifiedPush endpoint ntfy issued to the app as the push key (`https://<ntfy-server>/<topic>?up=1`), and `https://<ntfy-server>/_matrix/push/v1/notify` as the push gateway, format `event_id_only`. The homeserver must be able to reach that gateway over HTTPS.
+
+Tested against a self-hosted Synapse: pusher app `Element X`, gateway `https://ntfy.sh/_matrix/push/v1/notify`, format `event_id_only`.
 
 ## Screenshots
 
