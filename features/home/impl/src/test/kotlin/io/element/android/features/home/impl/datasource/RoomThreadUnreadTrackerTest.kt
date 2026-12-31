@@ -20,7 +20,6 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.threads.FakeThreadsListService
-import io.element.android.tests.testutils.lambda.lambdaRecorder
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -89,30 +88,6 @@ class RoomThreadUnreadTrackerTest {
         advanceTimeBy(RoomThreadUnreadTracker.REFRESH_MS + 1)
         runCurrent()
         assertThat(tracker.roomsWithUnreadThreads.value).isEmpty()
-    }
-
-    @Test
-    fun `a watched room's thread list is refetched from the server on watch and on the refresh interval`() = runTest {
-        val resetRecorder = lambdaRecorder<Result<Unit>> { Result.success(Unit) }
-        var paginateCalls = 0
-        val threadsListService = FakeThreadsListService(
-            paginate = {
-                paginateCalls++
-                Result.success(Unit)
-            },
-            reset = resetRecorder,
-        )
-        val tracker = aTracker(threadsListService)
-        tracker.watch(listOf(A_ROOM_ID))
-        runCurrent()
-
-        // The item flow is not live for a room with no open timeline, so the tracker must refetch it.
-        resetRecorder.assertions().isCalledOnce()
-        assertThat(paginateCalls).isAtLeast(1)
-
-        advanceTimeBy(RoomThreadUnreadTracker.SERVER_REFRESH_MS + 1)
-        runCurrent()
-        resetRecorder.assertions().isCalledExactly(2)
     }
 
     @Test

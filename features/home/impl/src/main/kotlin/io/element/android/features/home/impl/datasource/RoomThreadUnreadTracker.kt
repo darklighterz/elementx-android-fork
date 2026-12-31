@@ -26,8 +26,6 @@ import io.element.android.libraries.matrix.api.room.threads.ThreadListPagination
 import io.element.android.libraries.matrix.api.room.threads.ThreadsListService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,24 +81,9 @@ class RoomThreadUnreadTracker(
         }
     }
 
-    private suspend fun watchRoom(roomId: RoomId) = coroutineScope {
-        val room = matrixClient.getJoinedRoom(roomId) ?: return@coroutineScope
+    private suspend fun watchRoom(roomId: RoomId) {
+        val room = matrixClient.getJoinedRoom(roomId) ?: return
         val threadsListService = room.threadsListService
-
-        // The SDK's thread list fills an item's latest event from the thread summary bundled with the
-        // page it fetched, and afterwards updates it only from the room's live event cache — which is not
-        // live for a room no timeline is open in. Left alone, a thread replied to minutes ago keeps the
-        // date it had when the page was first loaded (seen: Dec 28 on a Dec 31 reply). Refetch the list
-        // from the server on a timer; and drain every page, not only the first, since an unread reply in
-        // an older thread is exactly the one that must not be missed.
-        launch {
-            while (isActive) {
-                threadsListService.reset()
-                threadsListService.drainAllPages()
-                delay(SERVER_REFRESH_MS)
-            }
-        }
-
         // The item flow wakes on a new reply, but not on a receipt, so a flagged room is re-evaluated on
         // this tick as well — until reading the thread has cleared the flag.
         val refreshTicks = flow {
@@ -110,18 +93,15 @@ class RoomThreadUnreadTracker(
                 if (roomId in _roomsWithUnreadThreads.value) emit(Unit)
             }
         }
-        var hasShownItems = false
         combine(
-            threadsListService.subscribeToItemUpdates(),
+            threadsListService.subscribeToItemUpdates().onStart {
+                // Every page, not only the first: an unread reply in an older thread is exactly the one
+                // that must not be missed, and a busy room (80+ threads) pushes older threads off page one.
+                threadsListService.drainAllPages()
+            },
             refreshTicks,
         ) { items, _ -> items }
-            .collect { items ->
-                // reset() empties the item list for a moment on every server refresh: ignore that
-                // snapshot so the room flag does not blink off and back on.
-                if (items.isEmpty() && hasShownItems) return@collect
-                if (items.isNotEmpty()) hasShownItems = true
-                updateUnreadFlag(roomId, room, items)
-            }
+            .collect { items -> updateUnreadFlag(roomId, room, items) }
     }
 
     private suspend fun ThreadsListService.drainAllPages() {
@@ -176,10 +156,7 @@ class RoomThreadUnreadTracker(
         /** How often a flagged room is re-read while its unread thread has not been read yet. */
         const val REFRESH_MS = 1_000L
 
-        /** How often a watched room's thread list is refetched from the server (the SDK's own updates are not live). */
-        const val SERVER_REFRESH_MS = 60_000L
-
-        /** Upper bound on the pages drained for a room's thread list. */
+        /** Upper bound on the pages drained when a room starts being watched. */
         const val MAX_PAGE_DRAIN = 10
     }
 }

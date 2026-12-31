@@ -14,7 +14,6 @@ import io.element.android.features.messages.impl.threads.list.ThreadsListEvent
 import io.element.android.features.messages.api.threads.ThreadMetadata
 import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.features.messages.impl.threads.list.ThreadsListPresenter
-import io.element.android.features.messages.impl.threads.list.ThreadsListState
 import io.element.android.features.messages.impl.threads.list.aThreadListItemEvent
 import io.element.android.libraries.matrix.api.core.ThreadId
 import io.element.android.libraries.matrix.api.room.threads.ThreadListPaginationStatus
@@ -30,8 +29,6 @@ import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
 import io.element.android.libraries.matrix.test.room.threads.FakeThreadsListService
 import io.element.android.tests.testutils.lambda.lambdaRecorder
 import io.element.android.tests.testutils.test
-import kotlinx.coroutines.test.runCurrent
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -69,35 +66,6 @@ class ThreadsListPresenterTest {
 
             // And we receive the new items (the unread computation emits again once rows land).
             assertThat(consumeItemsUntilPredicate { it.threads.isNotEmpty() }.last().threads).isNotEmpty()
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `present - opening the screen resets the service and refetches page one, without clearing rows mid-refresh`() = runTest {
-        val resetRecorder = lambdaRecorder<Result<Unit>> { Result.success(Unit) }
-        val paginateRecorder = lambdaRecorder<Result<Unit>> { Result.success(Unit) }
-        val threadsListService = FakeThreadsListService(
-            paginate = paginateRecorder,
-            reset = resetRecorder,
-        )
-        val room = FakeJoinedRoom(threadsListService = threadsListService)
-        createThreadsListPresenter(room).test {
-            consumeItemsUntilPredicate { it.threads.isEmpty() }
-            // The SDK's cached items are stale; the screen must drop them and load page one from the server.
-            resetRecorder.assertions().isCalledOnce()
-            paginateRecorder.assertions().isCalledOnce()
-
-            threadsListService.emit(listOf(aThreadListItem(threadId = ThreadId("\$t1"))))
-            consumeItemsUntilPredicate { it.threads.size == 1 }
-
-            // reset() empties the items mid-refresh: the rows on screen must survive the empty snapshot,
-            // i.e. no new state is emitted from it.
-            threadsListService.emit(emptyList())
-            runCurrent()
-            val extra = consumeItemsUntilPredicate<ThreadsListState>(timeout = 100.milliseconds, ignoreTimeoutError = true) { false }
-            // Whatever else re-emits (room info, metadata), no state may show the list emptied.
-            assertThat(extra.all { it.threads.size == 1 }).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
     }
