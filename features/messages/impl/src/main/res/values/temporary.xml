@@ -31,6 +31,7 @@
     <!-- Thread list: client-side naming/pinning, because a Matrix thread has no name of its own. -->
     <string name="screen_threads_list_empty_title">No threads yet</string>
     <string name="screen_threads_list_empty_subtitle">Start one with “Reply in thread” on any message, then name it here so it survives the noise.</string>
+    <string name="screen_threads_list_pinned_header">Pinned</string>
     <string name="screen_threads_list_archived_header">Archived (%1$d)</string>
     <string name="screen_threads_list_show_archived">Show</string>
     <string name="screen_threads_list_hide_archived">Hide</string>

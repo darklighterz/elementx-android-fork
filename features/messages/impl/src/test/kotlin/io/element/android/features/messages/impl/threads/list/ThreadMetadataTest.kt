@@ -99,18 +99,21 @@ class ThreadMetadataTest {
     }
 
     @Test
-    fun `splitForDisplay - ordered by date of last message, pinned does not jump the queue`() {
+    fun `splitForDisplay - pinned section first, every section by date of last message`() {
         val rows = listOf(
             aThreadListRowItem(threadId = ThreadId("\$t1"), latestTimestamp = 300),
             aThreadListRowItem(threadId = ThreadId("\$t2"), latestTimestamp = 100, isPinned = true),
             aThreadListRowItem(threadId = ThreadId("\$t3"), latestTimestamp = 200),
             aThreadListRowItem(threadId = ThreadId("\$t4"), latestTimestamp = 400, isArchived = true),
             aThreadListRowItem(threadId = ThreadId("\$t5"), latestTimestamp = 500, isArchived = true),
+            aThreadListRowItem(threadId = ThreadId("\$t6"), latestTimestamp = 250, isPinned = true),
         )
 
         val sections = rows.splitForDisplay()
 
-        assertThat(sections.active.map { it.item.threadId.value }).containsExactly("\$t1", "\$t3", "\$t2").inOrder()
+        // Pinned first, newest-last-message first inside the section; the rest by date; archived apart.
+        assertThat(sections.pinned.map { it.item.threadId.value }).containsExactly("\$t6", "\$t2").inOrder()
+        assertThat(sections.active.map { it.item.threadId.value }).containsExactly("\$t1", "\$t3").inOrder()
         assertThat(sections.archived.map { it.item.threadId.value }).containsExactly("\$t5", "\$t4").inOrder()
     }
 }

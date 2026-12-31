@@ -11,6 +11,7 @@ import io.element.android.libraries.designsystem.components.avatar.AvatarData
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.ThreadId
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 data class ThreadsListState(
     val roomId: RoomId,
@@ -18,7 +19,9 @@ data class ThreadsListState(
     val roomAvatarUrl: String?,
     val isRoomTombstoned: Boolean,
     val heroes: ImmutableList<AvatarData>,
-    /** Active threads: pinned first, then most recently active. */
+    /** Pinned threads, by date of last message. */
+    val pinnedThreads: ImmutableList<ThreadListRowItem> = persistentListOf(),
+    /** Remaining active threads, by date of last message. */
     val threads: ImmutableList<ThreadListRowItem>,
     /** Whether the thread finder field is open; rows are filtered by [searchQuery] while it is. */
     val isSearchActive: Boolean = false,
@@ -35,9 +38,9 @@ data class ThreadsListState(
     val eventSink: (ThreadsListEvent) -> Unit,
 ) {
     /** True only when the room has no threads at all — a search with no matches is not an empty room. */
-    val isEmpty: Boolean get() = threads.isEmpty() && archivedThreads.isEmpty() && !isSearchActive
+    val isEmpty: Boolean get() = pinnedThreads.isEmpty() && threads.isEmpty() && archivedThreads.isEmpty() && !isSearchActive
 
     /** True when a search is active, has a query, and matched nothing. */
     val hasNoSearchResults: Boolean
-        get() = isSearchActive && searchQuery.isNotBlank() && threads.isEmpty() && archivedThreads.isEmpty()
+        get() = isSearchActive && searchQuery.isNotBlank() && pinnedThreads.isEmpty() && threads.isEmpty() && archivedThreads.isEmpty()
 }

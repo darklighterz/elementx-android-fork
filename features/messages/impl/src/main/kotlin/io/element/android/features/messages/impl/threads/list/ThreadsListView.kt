@@ -199,6 +199,22 @@ fun ThreadsListView(
                 contentPadding = lazyColumnContentPadding,
                 state = lazyListState,
             ) {
+                if (state.pinnedThreads.isNotEmpty()) {
+                    item(key = "pinned-header") {
+                        SectionHeader(text = stringResource(R.string.screen_threads_list_pinned_header))
+                    }
+                    items(state.pinnedThreads, key = { it.item.threadId }) { row ->
+                        ThreadListItemRow(
+                            threadItem = row,
+                            onClick = { threadId ->
+                                state.eventSink(ThreadsListEvent.ThreadOpened(threadId))
+                                onThreadClick(threadId)
+                            },
+                            onLongClick = { state.eventSink(ThreadsListEvent.ShowActions(row.item.threadId)) },
+                        )
+                        HorizontalDivider()
+                    }
+                }
                 itemsIndexed(state.threads, key = { _, row -> row.item.threadId }) { index, row ->
                     ThreadListItemRow(
                         threadItem = row,
@@ -289,6 +305,18 @@ private fun EmptyThreadsList(modifier: Modifier = Modifier) {
             color = ElementTheme.colors.textSecondary,
         )
     }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        style = ElementTheme.typography.fontBodySmMedium,
+        color = ElementTheme.colors.textSecondary,
+    )
 }
 
 @Composable

@@ -150,7 +150,7 @@ class ThreadsListPresenter(
             derivedStateOf { roomInfo.heroes.map { it.getAvatarData(AvatarSize.CurrentUserTopBar) }.toImmutableList() }
         }
 
-        // Merge the client-side metadata in, then split into the two sections the list renders.
+        // Merge the client-side metadata in, then split into the sections the list renders.
         val allSections = remember(rows, metadata, unreadThreadIds, locallyRead) {
             rows.map { row ->
                 val threadMetadata = metadata[row.item.threadId] ?: ThreadMetadata()
@@ -174,6 +174,7 @@ class ThreadsListPresenter(
                 allSections
             } else {
                 ThreadSections(
+                    pinned = allSections.pinned.filter { it.matches(query) },
                     active = allSections.active.filter { it.matches(query) },
                     archived = allSections.archived.filter { it.matches(query) },
                 )
@@ -274,6 +275,7 @@ class ThreadsListPresenter(
         }
 
         return ThreadsListState(
+            pinnedThreads = sections.pinned.toImmutableList(),
             threads = sections.active.toImmutableList(),
             archivedThreads = sections.archived.toImmutableList(),
             showArchived = showArchived,
