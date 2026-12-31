@@ -26,8 +26,12 @@ class UpdatesPresenter(
 ) : Presenter<UpdatesState> {
 
     companion object {
-        /** The LAN host this fork builds against; editable in the screen when DHCP moves it. */
-        const val DEFAULT_HOST = "192.168.0.44:8899"
+        /**
+         * The fork's main branch manifest on GitHub: each published build commits the APK's sha256
+         * there (and the APK is a GitHub release asset), so the phone checks the internet rather
+         * than a LAN host. A LAN host:port can still be typed in the screen.
+         */
+        const val DEFAULT_HOST = "https://raw.githubusercontent.com/darklighterz/elementx-android-fork/main/manifest.json"
     }
 
     @Composable

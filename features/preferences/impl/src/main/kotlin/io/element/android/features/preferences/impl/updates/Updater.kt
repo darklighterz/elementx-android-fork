@@ -67,21 +67,50 @@ object Updater {
     /**
      * Accepts "1.2.3.4:8899", "http://1.2.3.4:8899/" and "1.2.3.4" — a person types the address, not a URL.
      * Validated here so the message names the field the person typed rather than a Java parser error.
+     * A URL keeps its scheme: https stays https (used for the GitHub-hosted manifest).
      */
     fun baseUrl(entered: String): String {
-        var h = entered.trim().removeSuffix("/")
-        if (h.startsWith("http://")) h = h.removePrefix("http://")
-        if (h.startsWith("https://")) h = h.removePrefix("https://")
+        val t = entered.trim().removeSuffix("/")
+        val scheme = when {
+            t.startsWith("https://") -> "https"
+            else -> "http"
+        }
+        val h = t.removePrefix("https://").removePrefix("http://")
         val host = h.substringBefore('/')
+        validateHost(host)
+        return "$scheme://$host"
+    }
+
+    private fun validateHost(host: String) {
         val port = host.substringAfter(':', "")
-        if (host.isEmpty()) throw IllegalStateException("type the host's address, for example 192.168.0.44:8899")
+        if (host.isEmpty()) throw IllegalStateException("type the update source: a URL, or host:port for a LAN server")
         if (port.isNotEmpty() && port.toIntOrNull() == null) {
             throw IllegalStateException("\"$host\" is not an address with a numeric port — try 192.168.0.44:8899")
         }
         if (!host.substringBefore(':').matches(Regex("""[0-9A-Za-z._\-]+"""))) {
             throw IllegalStateException("\"$host\" does not look like an address — try 192.168.0.44:8899")
         }
-        return "http://$host"
+    }
+
+    /**
+     * Where the manifest is read from. A bare host:port is the LAN server ("<base>/manifest.json");
+     * an http(s) URL is used exactly as typed, gaining "/manifest.json" only when it has no path.
+     */
+    fun manifestUrl(entered: String): String {
+        val t = entered.trim().removeSuffix("/")
+        if (t.startsWith("https://") || t.startsWith("http://")) {
+            val rest = t.substringAfter("://")
+            validateHost(rest.substringBefore('/'))
+            val path = rest.substringAfter('/', "")
+            return if (path.isEmpty()) "$t/manifest.json" else t
+        }
+        return baseUrl(t) + "/manifest.json"
+    }
+
+    /** Where the APK is downloaded from: the manifest may name a full URL (a GitHub release asset) or a path on the source host. */
+    fun apkUrl(entered: String, remote: Remote): String {
+        val apk = remote.apk
+        return if (apk.startsWith("https://") || apk.startsWith("http://")) apk else baseUrl(entered) + apk
     }
 
     /**
@@ -91,7 +120,9 @@ object Updater {
      * does not exist. Asking an explicitly chosen Wi-Fi/Ethernet network fixes it.
      */
     fun lan(context: Context, url: String, timeoutMs: Int = 8_000): HttpURLConnection {
-        val cm = context.getSystemService(ConnectivityManager::class.java)
+        // An https URL (the GitHub-hosted manifest and APK) lives on the internet: use the default
+        // network. Only the plain-HTTP LAN server needs the socket pinned to the Wi-Fi/Ethernet network.
+        val cm = if (url.startsWith("https://")) null else context.getSystemService(ConnectivityManager::class.java)
         val lan = cm?.allNetworks?.firstOrNull { n ->
             val caps = cm.getNetworkCapabilities(n) ?: return@firstOrNull false
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
@@ -106,14 +137,14 @@ object Updater {
 
     /** Read the host's manifest. Throws with a sentence that says what went wrong and at which address. */
     fun check(context: Context, entered: String): Remote {
-        val base = baseUrl(entered)
-        val c = lan(context, "$base/manifest.json")
+        val url = manifestUrl(entered)
+        val c = lan(context, url)
         try {
-            if (c.responseCode != 200) throw IllegalStateException("$base answered HTTP ${c.responseCode}")
+            if (c.responseCode != 200) throw IllegalStateException("$url answered HTTP ${c.responseCode}")
             val body = c.inputStream.bufferedReader().readText()
             val o = JSONObject(body)
             val sha = o.optString("sha256")
-            if (sha.length < 16) throw IllegalStateException("$base/manifest.json has no sha256")
+            if (sha.length < 16) throw IllegalStateException("$url has no sha256")
             return Remote(
                 sha256 = sha.lowercase(),
                 bytes = o.optLong("bytes", 0),
@@ -133,10 +164,10 @@ object Updater {
         val dir = File(context.filesDir, "updates").apply { mkdirs() }
         val out = File(dir, "elementx-${remote.sha256.take(12)}.apk")
         if (out.exists() && sha256(out) == remote.sha256) return out
-        val base = baseUrl(entered)
-        val c = lan(context, base + remote.apk, timeoutMs = 20_000)
+        val url = apkUrl(entered, remote)
+        val c = lan(context, url, timeoutMs = 20_000)
         try {
-            if (c.responseCode != 200) throw IllegalStateException("$base${remote.apk} answered HTTP ${c.responseCode}")
+            if (c.responseCode != 200) throw IllegalStateException("$url answered HTTP ${c.responseCode}")
             c.inputStream.use { input ->
                 out.outputStream().use { output -> input.copyTo(output, 1 shl 16) }
             }

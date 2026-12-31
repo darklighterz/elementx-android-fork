@@ -12,10 +12,10 @@
     <!-- App updates (LAN) -->
     <string name="screen_updates_title">App updates</string>
     <string name="screen_updates_this_build">This build %1$s</string>
-    <string name="screen_updates_host">Update host (address:port)</string>
-    <string name="screen_updates_check">Check host</string>
-    <string name="screen_updates_served">Host serves %1$s (built %2$s, %3$d MB)</string>
-    <string name="screen_updates_up_to_date">This is the build the host serves (%1$s)</string>
+    <string name="screen_updates_host">Update source (URL or host:port)</string>
+    <string name="screen_updates_check">Check for updates</string>
+    <string name="screen_updates_served">Source serves %1$s (built %2$s, %3$d MB)</string>
+    <string name="screen_updates_up_to_date">This is the build the source serves (%1$s)</string>
     <string name="screen_updates_download">Download and verify</string>
     <string name="screen_updates_downloaded">Downloaded and verified. Ready to install.</string>
     <string name="screen_updates_allow_install">Android needs this app to be allowed to install updates.</string>

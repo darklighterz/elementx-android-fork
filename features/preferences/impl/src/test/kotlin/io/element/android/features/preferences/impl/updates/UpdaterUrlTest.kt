@@ -17,9 +17,25 @@ class UpdaterUrlTest {
     }
 
     @Test
-    fun `strips the scheme and a trailing slash`() {
+    fun `a URL keeps its scheme and loses a trailing slash`() {
         assertThat(Updater.baseUrl("http://192.168.8.175:8899/")).isEqualTo("http://192.168.8.175:8899")
-        assertThat(Updater.baseUrl("  https://host.local:8899  ")).isEqualTo("http://host.local:8899")
+        assertThat(Updater.baseUrl("  https://host.local:8899  ")).isEqualTo("https://host.local:8899")
+    }
+
+    @Test
+    fun `a bare host appends the manifest path and a full URL is used as typed`() {
+        assertThat(Updater.manifestUrl("192.168.0.44:8899")).isEqualTo("http://192.168.0.44:8899/manifest.json")
+        assertThat(Updater.manifestUrl("https://host.local:8899/")).isEqualTo("https://host.local:8899/manifest.json")
+        assertThat(Updater.manifestUrl("https://raw.githubusercontent.com/darklighterz/elementx-android-fork/main/manifest.json"))
+            .isEqualTo("https://raw.githubusercontent.com/darklighterz/elementx-android-fork/main/manifest.json")
+    }
+
+    @Test
+    fun `a full apk URL in the manifest is used as is, a path is resolved on the source host`() {
+        val remote = Updater.Remote(sha256 = "0".repeat(64), bytes = 1, built = "abc", apk = "https://github.com/x/y/releases/download/latest/elementx.apk")
+        assertThat(Updater.apkUrl("https://raw.githubusercontent.com/x/y/main/manifest.json", remote)).isEqualTo(remote.apk)
+        val lan = remote.copy(apk = "/elementx.apk")
+        assertThat(Updater.apkUrl("192.168.0.44:8899", lan)).isEqualTo("http://192.168.0.44:8899/elementx.apk")
     }
 
     @Test
@@ -31,7 +47,7 @@ class UpdaterUrlTest {
     fun `an empty address names the field rather than throwing a parser error`() {
         val e = runCatching { Updater.baseUrl("   ") }.exceptionOrNull()
         assertThat(e).isInstanceOf(IllegalStateException::class.java)
-        assertThat(e!!.message).contains("type the host's address")
+        assertThat(e!!.message).contains("type the update source")
     }
 
     @Test
