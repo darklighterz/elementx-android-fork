@@ -155,6 +155,19 @@ class ThreadUnreadCalculatorTest {
         assertThat(aCalculator(baseRoom).unreadThreadIds(items)).isEmpty()
     }
 
+    @Test
+    fun `a thread whose newest message is my own is not unread`() = runTest {
+        val baseRoom = FakeBaseRoom(userReadReceiptTimestampResult = { _, _ -> Result.success(null) })
+        val items = listOf(
+            aThreadListItem(
+                threadId = unreadThread,
+                latestEvent = aThreadListItemEvent(threadId = unreadThread, timestamp = 200L, isOwn = true),
+            ),
+        )
+
+        assertThat(aCalculator(baseRoom).unreadThreadIds(items)).isEmpty()
+    }
+
     private fun aCalculator(
         baseRoom: FakeBaseRoom,
         metadata: ThreadMetadataMap = emptyMap(),

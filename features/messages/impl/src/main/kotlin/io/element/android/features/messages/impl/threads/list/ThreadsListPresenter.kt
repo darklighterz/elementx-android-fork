@@ -232,8 +232,10 @@ class ThreadsListPresenter(
                     val latestEventId = row?.item?.latestEvent?.eventId
                     var updated = metadata
                     if (updated[threadId]?.markedUnread == true) updated = updated.clearMarkedUnread(threadId)
-                    updated = updated.withReadTs(threadId, row?.latestTimestamp ?: 0L)
-                    saveMetadata(updated)
+                    // No row (e.g. the thread scrolled out of the loaded pages): do not write a 0 baseline,
+                    // which would leave the thread unread forever; the receipt below still advances.
+                    if (row != null) updated = updated.withReadTs(threadId, row.latestTimestamp)
+                    if (updated != metadata) saveMetadata(updated)
                     if (latestEventId != null) {
                         coroutineScope.launch {
                             room.sendReadReceipt(threadId = threadId, eventId = latestEventId, receiptType = ReceiptType.READ)

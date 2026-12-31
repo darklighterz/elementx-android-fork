@@ -21,10 +21,15 @@ fun ThreadListItem.latestTimestamp(): Long = latestEvent?.timestamp ?: rootEvent
 fun threadReadBaseline(receiptTs: Long?, storedReadTs: Long?): Long? = listOfNotNull(receiptTs, storedReadTs).maxOrNull()
 
 /**
- * A thread is unread when it has at least one reply and its newest event is newer than its read baseline
- * (or it has no baseline at all, i.e. it was never opened).
+ * A thread is unread when it has at least one reply, its newest event is not the user's own, and that event
+ * is newer than its read baseline (or it has no baseline at all, i.e. it was never opened).
+ *
+ * The "not own" clause matters: replying in a thread does not always send a read receipt for your own
+ * message (a reply typed from another client, or before the receipt is stored), and without this the thread
+ * sat there flagged unread for a message the user had just written themselves.
  */
 fun ThreadListItem.isUnread(baseline: Long?): Boolean {
     if (numberOfReplies <= 0L) return false
+    if (latestEvent?.isOwn == true) return false
     return baseline == null || latestTimestamp() > baseline
 }
