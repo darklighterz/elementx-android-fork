@@ -30,7 +30,7 @@
         <domain includeSubdomains="true">home</domain>
         <domain includeSubdomains="true">lan</domain>
         <domain includeSubdomains="true">localdomain</domain>
-        <!-- LAN host running the coffee-plug control API (token-guarded) and the APK update host.
+        <!-- LAN hosts allowed for plain-HTTP updates: the build host on 192.168.0.44.
              The LAN renumbered to 192.168.8.0/24 on 2026-12-29; keep the old address until the
              192.168.0.x router is retired. -->
         <domain includeSubdomains="false">192.168.0.44</domain>
