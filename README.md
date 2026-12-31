@@ -8,6 +8,18 @@
 
 # Element X Android
 
+> **This is a personal fork** of [element-hq/element-x-android](https://github.com/element-hq/element-x-android),
+> not affiliated with or endorsed by Element Creations Ltd. It is licensed under the GNU Affero
+> General Public License v3.0 (see [LICENSE](LICENSE)); the `LicenseRef-Element-Commercial`
+> alternative in the source headers is not used here. "Element" and the Element logos are
+> trademarks of Element Creations Ltd.
+>
+> Fork changes (branch `main`): threads as durable sessions — pinned section above the date-ordered
+> list, last-activity dates and unread that use the true reply timestamp rather than the SDK's
+> root-clamped one, client-side mark unread, thread titles; an in-room message search entry point;
+> and an updater that checks this branch's `manifest.json` for new builds (APK on the `latest` release).
+
+
 Element X Android is the next-generation [Matrix](https://matrix.org/) client provided by [Element](https://element.io/).
 
 Compared to the previous-generation [Element Classic](https://github.com/element-hq/element-android), the application is a total rewrite, using the [Matrix Rust SDK](https://github.com/matrix-org/matrix-rust-sdk) underneath and targeting devices running Android 7+. The UI layer is written using [Jetpack Compose](https://developer.android.com/jetpack/compose), and the navigation is managed using [Appyx](https://github.com/bumble-tech/appyx).
