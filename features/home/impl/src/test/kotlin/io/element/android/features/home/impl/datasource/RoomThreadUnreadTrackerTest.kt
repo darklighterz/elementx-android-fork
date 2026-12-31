@@ -91,6 +91,25 @@ class RoomThreadUnreadTrackerTest {
     }
 
     @Test
+    fun `a clamped reply flags the room once its true timestamp is resolved`() = runTest {
+        val threadId = "\$thread-root"
+        // The SDK clamps the latest event's timestamp to the root's (100), older than the receipt (300):
+        // by that alone the reply looks read. The resolved timestamp (500) is newer: unread.
+        val store = FakeThreadActivityStore().apply { timestamps[threadId] = 500L }
+        val threadsListService = FakeThreadsListService()
+        val tracker = aTracker(threadsListService, threadReceipt = { 300L }, activityStore = store)
+        tracker.watch(listOf(A_ROOM_ID))
+
+        threadsListService.emit(
+            listOf(
+                aThreadItem(rootId = threadId, latestTs = 100L, rootTs = 100L, latestEventId = "\$reply"),
+            )
+        )
+        runCurrent()
+        assertThat(tracker.roomsWithUnreadThreads.value).containsExactly(A_ROOM_ID)
+    }
+
+    @Test
     fun `a thread with my own newest message does not flag the room`() = runTest {
         val threadsListService = FakeThreadsListService()
         val tracker = aTracker(threadsListService)
@@ -118,6 +137,7 @@ class RoomThreadUnreadTrackerTest {
         threadReceipt: () -> Long? = { null },
         metadataJson: String? = null,
         onSetAccountData: (String) -> Unit = {},
+        activityStore: FakeThreadActivityStore = FakeThreadActivityStore(),
     ): RoomThreadUnreadTracker {
         val baseRoom = FakeBaseRoom(
             userReadReceiptTimestampResult = { threadId, _ ->
@@ -137,21 +157,27 @@ class RoomThreadUnreadTrackerTest {
         ).apply {
             givenGetRoomResult(A_ROOM_ID, joinedRoom)
         }
-        return RoomThreadUnreadTracker(matrixClient, backgroundScope)
+        return RoomThreadUnreadTracker(matrixClient, activityStore, backgroundScope)
     }
 
-    private fun aThreadItem(rootId: String, latestTs: Long, isOwn: Boolean = false): ThreadListItem {
+    private fun aThreadItem(
+        rootId: String,
+        latestTs: Long,
+        isOwn: Boolean = false,
+        rootTs: Long = latestTs,
+        latestEventId: String = rootId,
+    ): ThreadListItem {
         val event = ThreadListItemEvent(
             eventId = EventId(rootId),
             senderId = UserId(if (isOwn) "@me:server" else "@a-user-id:server"),
             senderProfile = ProfileDetails.Unavailable,
             isOwn = isOwn,
             content = null,
-            timestamp = latestTs,
+            timestamp = rootTs,
         )
         return ThreadListItem(
             rootEvent = event,
-            latestEvent = event,
+            latestEvent = event.copy(eventId = EventId(latestEventId), timestamp = latestTs),
             numberOfReplies = 1,
         )
     }

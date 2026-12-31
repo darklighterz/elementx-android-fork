@@ -13,6 +13,12 @@ import io.element.android.libraries.matrix.api.room.threads.ThreadListItem
 fun ThreadListItem.latestTimestamp(): Long = latestEvent?.timestamp ?: rootEvent.timestamp
 
 /**
+ * Timestamp of the newest event, preferring [resolvedTimestamp] (the true timestamp from
+ * [ThreadActivityStore]) over the SDK's — which is clamped to the root event (see [ThreadActivity]).
+ */
+fun ThreadListItem.latestTimestamp(resolvedTimestamp: Long?): Long = resolvedTimestamp ?: latestTimestamp()
+
+/**
  * The thread's read baseline: the newer of its own read receipt and the client-stored `readTs`.
  *
  * Never the room's main-timeline receipt — reading the room advances it to now, so using it as a fallback
@@ -28,8 +34,8 @@ fun threadReadBaseline(receiptTs: Long?, storedReadTs: Long?): Long? = listOfNot
  * message (a reply typed from another client, or before the receipt is stored), and without this the thread
  * sat there flagged unread for a message the user had just written themselves.
  */
-fun ThreadListItem.isUnread(baseline: Long?): Boolean {
+fun ThreadListItem.isUnread(baseline: Long?, resolvedTimestamp: Long? = null): Boolean {
     if (numberOfReplies <= 0L) return false
     if (latestEvent?.isOwn == true) return false
-    return baseline == null || latestTimestamp() > baseline
+    return baseline == null || latestTimestamp(resolvedTimestamp) > baseline
 }

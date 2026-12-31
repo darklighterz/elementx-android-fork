@@ -168,12 +168,34 @@ class ThreadUnreadCalculatorTest {
         assertThat(aCalculator(baseRoom).unreadThreadIds(items)).isEmpty()
     }
 
+    @Test
+    fun `a clamped latest-event timestamp reads as unread once the true timestamp is resolved`() = runTest {
+        // The SDK reports the latest event's timestamp clamped to the thread root's timestamp.
+        val items = listOf(
+            aThreadListItem(
+                threadId = unreadThread,
+                rootEvent = aThreadListItemEvent(threadId = unreadThread, timestamp = 100L),
+                latestEvent = aThreadListItemEvent(threadId = ThreadId("\$reply"), timestamp = 100L),
+            ),
+        )
+        val baseRoom = FakeBaseRoom(userReadReceiptTimestampResult = { _, _ -> Result.success(200L) })
+
+        // Clamped timestamp (100) is older than the receipt (200): the reply looks read.
+        assertThat(aCalculator(baseRoom).unreadThreadIds(items)).isEmpty()
+
+        // Resolved true timestamp (300) is newer than the receipt: the reply is unread.
+        val store = FakeThreadActivityStore().apply { timestamps[unreadThread.value] = 300L }
+        assertThat(aCalculator(baseRoom, activityStore = store).unreadThreadIds(items)).containsExactly(unreadThread)
+    }
+
     private fun aCalculator(
         baseRoom: FakeBaseRoom,
         metadata: ThreadMetadataMap = emptyMap(),
+        activityStore: FakeThreadActivityStore = FakeThreadActivityStore(),
     ) = ThreadUnreadCalculator(
         matrixClient = FakeMatrixClient(),
         room = FakeJoinedRoom(baseRoom = baseRoom),
         threadMetadataRepository = FakeThreadMetadataRepository(metadata),
+        threadActivityStore = activityStore,
     )
 }

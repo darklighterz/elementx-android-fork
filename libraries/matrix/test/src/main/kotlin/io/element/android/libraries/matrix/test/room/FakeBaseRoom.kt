@@ -65,6 +65,7 @@ class FakeBaseRoom(
     private val reportRoomResult: (String?) -> Result<Unit> = { lambdaError() },
     private val predecessorRoomResult: () -> PredecessorRoom? = { null },
     private val threadRootIdForEventResult: (EventId) -> Result<ThreadId?> = { lambdaError() },
+    private val loadOrFetchEventTimestampResult: (EventId) -> Result<Long?> = { Result.success(null) },
     private val userReadReceiptTimestampResult: (ThreadId?, UserId) -> Result<Long?> = { _, _ -> Result.success(null) },
     private val sendReadReceiptResult: (ThreadId?, EventId, ReceiptType) -> Result<Unit> = { _, _, _ -> Result.success(Unit) },
 ) : BaseRoom {
@@ -207,6 +208,10 @@ class FakeBaseRoom(
 
     override suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?> {
         return threadRootIdForEventResult(eventId)
+    }
+
+    override suspend fun loadOrFetchEventTimestamp(eventId: EventId): Result<Long?> {
+        return loadOrFetchEventTimestampResult(eventId)
     }
 
     override suspend fun userReadReceiptTimestamp(threadId: ThreadId?, userId: UserId): Result<Long?> {

@@ -13,14 +13,15 @@ package io.element.android.features.messages.impl.threads.list
  * same everywhere; pinning only decides which section a thread is in, and an archived thread always sits
  * in the archived section even if it is also pinned.
  */
-internal fun List<ThreadListRowItem>.splitForDisplay(): ThreadSections {
+internal fun List<ThreadListRowItem>.splitForDisplay(byTimestamp: Boolean = true): ThreadSections {
     val byLastMessage = compareByDescending<ThreadListRowItem> { it.latestTimestamp }
+    fun List<ThreadListRowItem>.ordered() = if (byTimestamp) sortedWith(byLastMessage) else this
     val (archived, live) = partition { it.isArchived }
     val (pinned, rest) = live.partition { it.isPinned }
     return ThreadSections(
-        pinned = pinned.sortedWith(byLastMessage),
-        active = rest.sortedWith(byLastMessage),
-        archived = archived.sortedWith(byLastMessage),
+        pinned = pinned.ordered(),
+        active = rest.ordered(),
+        archived = archived.ordered(),
     )
 }
 

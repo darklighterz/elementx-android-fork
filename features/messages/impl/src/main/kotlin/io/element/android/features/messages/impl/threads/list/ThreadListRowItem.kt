@@ -22,6 +22,8 @@ data class ThreadListRowItem(
     val isArchived: Boolean = false,
     /** Newest event is newer than this user's read receipt for the thread. */
     val isUnread: Boolean = false,
+    /** The newest event's true timestamp is known (see ThreadActivityStore); until then the SDK's is the root's date. */
+    val activityResolved: Boolean = false,
 ) {
     /** What the row shows as its headline. */
     val headline: String? get() = title ?: rootEventText

@@ -250,6 +250,12 @@ interface BaseRoom : Closeable {
     suspend fun threadRootIdForEvent(eventId: EventId): Result<ThreadId?>
 
     /**
+     * Timestamp (ms) of [eventId]'s origin server timestamp, read from the local event cache when it holds
+     * the event and fetched from the server otherwise.
+     */
+    suspend fun loadOrFetchEventTimestamp(eventId: EventId): Result<Long?>
+
+    /**
      * Timestamp (ms) of [userId]'s read receipt for [threadId], or for the room's main timeline
      * when [threadId] is null. Null when the user has no such receipt.
      */

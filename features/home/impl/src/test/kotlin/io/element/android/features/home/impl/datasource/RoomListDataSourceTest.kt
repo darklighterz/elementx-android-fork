@@ -275,6 +275,6 @@ class RoomListDataSourceTest {
         sessionCoroutineScope = backgroundScope,
         dateTimeObserver = dateTimeObserver,
         analyticsService = analyticsService,
-        roomThreadUnreadTracker = RoomThreadUnreadTracker(FakeMatrixClient(), backgroundScope),
+        roomThreadUnreadTracker = RoomThreadUnreadTracker(FakeMatrixClient(), FakeThreadActivityStore(), backgroundScope),
     )
 }

@@ -10,10 +10,12 @@ package io.element.android.features.home.impl.datasource
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.features.messages.api.threads.THREAD_METADATA_EVENT_TYPE
+import io.element.android.features.messages.api.threads.ThreadActivityStore
 import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.features.messages.api.threads.ThreadMetadataStore
 import io.element.android.features.messages.api.threads.isUnread
 import io.element.android.features.messages.api.threads.latestTimestamp
+import io.element.android.features.messages.api.threads.resolvedLatestTimestamp
 import io.element.android.features.messages.api.threads.threadReadBaseline
 import io.element.android.features.messages.api.threads.withReadTs
 import io.element.android.libraries.di.SessionScope
@@ -26,6 +28,7 @@ import io.element.android.libraries.matrix.api.room.threads.ThreadListPagination
 import io.element.android.libraries.matrix.api.room.threads.ThreadsListService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +65,7 @@ import timber.log.Timber
 @SingleIn(SessionScope::class)
 class RoomThreadUnreadTracker(
     private val matrixClient: MatrixClient,
+    private val threadActivityStore: ThreadActivityStore,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) {
     private val _roomsWithUnreadThreads = MutableStateFlow<Set<RoomId>>(emptySet())
@@ -81,8 +85,8 @@ class RoomThreadUnreadTracker(
         }
     }
 
-    private suspend fun watchRoom(roomId: RoomId) {
-        val room = matrixClient.getJoinedRoom(roomId) ?: return
+    private suspend fun watchRoom(roomId: RoomId) = coroutineScope {
+        val room = matrixClient.getJoinedRoom(roomId) ?: return@coroutineScope
         val threadsListService = room.threadsListService
         // The item flow wakes on a new reply, but not on a receipt, so a flagged room is re-evaluated on
         // this tick as well — until reading the thread has cleared the flag.
@@ -100,8 +104,14 @@ class RoomThreadUnreadTracker(
                 threadsListService.drainAllPages()
             },
             refreshTicks,
-        ) { items, _ -> items }
-            .collect { items -> updateUnreadFlag(roomId, room, items) }
+            threadActivityStore.version,
+        ) { items, _, _ -> items }
+            .collect { items ->
+                // The SDK's latest-event timestamp is clamped to the thread root; resolve the true ones
+                // in the background so a reply actually compares newer than the read baseline.
+                launch { threadActivityStore.resolve(roomId, items) }
+                updateUnreadFlag(roomId, room, items)
+            }
     }
 
     private suspend fun ThreadsListService.drainAllPages() {
@@ -124,17 +134,21 @@ class RoomThreadUnreadTracker(
         val hasUnread = items.any { item ->
             val receipt = room.userReadReceiptTimestamp(item.threadId, userId).getOrNull()
             val baseline = threadReadBaseline(receipt, metadata[item.threadId]?.readTs)
-            val effectiveBaseline = if (baseline == null && mainReceipt != null && item.latestTimestamp() <= mainReceipt) {
+            // True timestamp of the newest event; null while unresolved, in which case the clamped SDK
+            // value cannot make a reply look newer than the baseline (the pre-fix behaviour).
+            val resolved = item.resolvedLatestTimestamp(threadActivityStore)
+            val latest = item.latestTimestamp(resolved)
+            val effectiveBaseline = if (baseline == null && mainReceipt != null && latest <= mainReceipt) {
                 // Migration only: a thread with no thread receipt and no stored baseline that is older than
                 // the user's last read of the room is taken as read ONCE and persisted as `readTs`. From then
                 // on only the thread's own baseline decides, so reading the room can never hide a reply that
                 // arrives afterwards. Reading the room stays non-clearing for every thread seeded this way.
-                seeded = seeded.withReadTs(item.threadId, item.latestTimestamp())
-                item.latestTimestamp()
+                seeded = seeded.withReadTs(item.threadId, latest)
+                latest
             } else {
                 baseline
             }
-            item.isUnread(effectiveBaseline)
+            item.isUnread(effectiveBaseline, resolved)
         }
         if (seeded != metadata) {
             runCatching {

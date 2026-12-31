@@ -294,6 +294,14 @@ class RustBaseRoom(
         }
     }
 
+    override suspend fun loadOrFetchEventTimestamp(eventId: EventId): Result<Long?> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.loadOrFetchEvent(eventId.value).use {
+                it.timestamp().toLong()
+            }
+        }
+    }
+
     override suspend fun sendReadReceipt(threadId: ThreadId?, eventId: EventId, receiptType: ReceiptType): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             val thread = if (threadId == null) {

@@ -171,16 +171,52 @@ class ThreadsListPresenterTest {
         }
     }
 
+    @Test
+    fun `present - row date and order use the resolved last-activity timestamp, not the clamped SDK one`() = runTest {
+        val older = ThreadId("\$older")
+        val newer = ThreadId("\$newer")
+        val store = FakeThreadActivityStore().apply {
+            timestamps[older.value] = 1_000L
+            timestamps[newer.value] = 9_000L
+        }
+        val threadsListService = FakeThreadsListService()
+        val room = FakeJoinedRoom(threadsListService = threadsListService)
+        createThreadsListPresenter(room = room, activityStore = store).test {
+            consumeItemsUntilPredicate { it.threads.isEmpty() }
+            threadsListService.emit(
+                listOf(
+                    // Both items arrive clamped to their root timestamp; only the store knows the truth.
+                    aThreadListItem(
+                        threadId = newer,
+                        rootEvent = aThreadListItemEvent(threadId = newer, timestamp = 500L),
+                        latestEvent = aThreadListItemEvent(threadId = ThreadId("\$newer-reply"), timestamp = 500L),
+                    ),
+                    aThreadListItem(
+                        threadId = older,
+                        rootEvent = aThreadListItemEvent(threadId = older, timestamp = 100L),
+                        latestEvent = aThreadListItemEvent(threadId = ThreadId("\$older-reply"), timestamp = 100L),
+                    ),
+                )
+            )
+            val listed = consumeItemsUntilPredicate { it.threads.size == 2 }.last()
+            assertThat(listed.threads.map { it.item.threadId }).containsExactly(newer, older).inOrder()
+            assertThat(listed.threads.first().formattedTimestamp).startsWith("9000")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createThreadsListPresenter(
         room: FakeJoinedRoom = FakeJoinedRoom(),
         metadata: ThreadMetadataMap = emptyMap(),
         repository: FakeThreadMetadataRepository = FakeThreadMetadataRepository(metadata),
+        activityStore: FakeThreadActivityStore = FakeThreadActivityStore(),
     ): ThreadsListPresenter {
         // No stored thread metadata in the default fixture: the list must work without it.
         return ThreadsListPresenter(
             room = room,
             threadMetadataRepository = repository,
-            threadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), room, repository),
+            threadUnreadCalculator = ThreadUnreadCalculator(FakeMatrixClient(), room, repository, activityStore),
+            threadActivityStore = activityStore,
             timelineItemContentFactory = aTimelineItemContentFactory(),
             messageSummaryFormatter = FakeMessageSummaryFormatter(),
             dateFormatter = FakeDateFormatter(),

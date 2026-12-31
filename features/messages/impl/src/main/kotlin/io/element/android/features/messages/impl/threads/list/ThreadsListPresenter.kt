@@ -21,7 +21,10 @@ import dev.zacsweers.metro.Inject
 import io.element.android.features.messages.api.threads.ThreadMetadata
 import io.element.android.features.messages.api.threads.ThreadMetadataMap
 import io.element.android.features.messages.api.threads.clearMarkedUnread
+import io.element.android.features.messages.api.threads.ThreadActivityStore
+import io.element.android.features.messages.api.threads.latestTimestamp
 import io.element.android.features.messages.api.threads.markUnread
+import io.element.android.features.messages.api.threads.resolvedLatestTimestamp
 import io.element.android.features.messages.api.threads.toggleArchived
 import io.element.android.features.messages.api.threads.togglePinned
 import io.element.android.features.messages.api.threads.withReadTs
@@ -57,6 +60,7 @@ class ThreadsListPresenter(
     private val room: JoinedRoom,
     private val threadMetadataRepository: ThreadMetadataRepository,
     private val threadUnreadCalculator: ThreadUnreadCalculator,
+    private val threadActivityStore: ThreadActivityStore,
     private val timelineItemContentFactory: TimelineItemContentFactory,
     private val messageSummaryFormatter: MessageSummaryFormatter,
     private val dateFormatter: DateFormatter,
@@ -81,11 +85,21 @@ class ThreadsListPresenter(
             metadata = threadMetadataRepository.read(roomId)
         }
 
-        val rows by produceState(initialValue = persistentListOf(), key1 = threadsListService) {
+        // The SDK's latest-event timestamp is clamped to the thread root, so the true last-activity
+        // timestamp comes from the activity store; key the rows on it so resolved values repaint and the
+        // next batch of unresolved threads is looked up.
+        val activityVersion by threadActivityStore.version.collectAsState()
+
+        // Load page one once per screen visit; the row mapping below re-runs when a timestamp resolves.
+        LaunchedEffect(threadsListService) {
+            threadsListService.paginate()
+        }
+
+        val rows by produceState(initialValue = persistentListOf(), key1 = threadsListService, key2 = activityVersion) {
             threadsListService.subscribeToItemUpdates()
-                .onStart { threadsListService.paginate() }
                 .collect { items ->
                     Timber.d("Received thread list update with ${items.size} items")
+                    launch { threadActivityStore.resolve(roomId, items) }
                     value = items.map { item ->
                         val rootTimelineEvent = item.rootEvent.content?.let {
                             timelineItemContentFactory.create(
@@ -109,7 +123,8 @@ class ThreadsListPresenter(
                         }
                         val latestEventText = latestTimelineEvent?.let { messageSummaryFormatter.format(it) }
 
-                        val latestTimestamp = item.latestEvent?.timestamp ?: item.rootEvent.timestamp
+                        val resolvedTimestamp = item.resolvedLatestTimestamp(threadActivityStore)
+                        val latestTimestamp = resolvedTimestamp ?: item.latestTimestamp()
 
                         val formattedTimestamp = dateFormatter.format(
                             timestamp = latestTimestamp,
@@ -123,6 +138,7 @@ class ThreadsListPresenter(
                             latestEventText = latestEventText,
                             formattedTimestamp = formattedTimestamp,
                             latestTimestamp = latestTimestamp,
+                            activityResolved = resolvedTimestamp != null,
                         )
                     }.toImmutableList()
                 }
@@ -163,7 +179,7 @@ class ThreadsListPresenter(
                     // marked unread), unless this screen session has already read/opened it.
                     isUnread = threadMetadata.markedUnread || (threadId in unreadThreadIds && threadId !in locallyRead),
                 )
-            }.splitForDisplay()
+            }.splitForDisplay(byTimestamp = rows.all { it.activityResolved })
         }
 
         // The finder filters the split sections (pinned ordering is preserved), matching the name,

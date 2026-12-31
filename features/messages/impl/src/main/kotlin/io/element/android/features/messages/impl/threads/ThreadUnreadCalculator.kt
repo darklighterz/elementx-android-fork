@@ -8,7 +8,9 @@
 package io.element.android.features.messages.impl.threads
 
 import dev.zacsweers.metro.Inject
+import io.element.android.features.messages.api.threads.ThreadActivityStore
 import io.element.android.features.messages.api.threads.isUnread
+import io.element.android.features.messages.api.threads.resolvedLatestTimestamp
 import io.element.android.features.messages.api.threads.threadReadBaseline
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.ThreadId
@@ -36,7 +38,11 @@ class ThreadUnreadCalculator(
     private val matrixClient: MatrixClient,
     private val room: JoinedRoom,
     private val threadMetadataRepository: ThreadMetadataRepository,
+    private val threadActivityStore: ThreadActivityStore,
 ) {
+    /** Advances when a thread's true last-activity timestamp is resolved, so callers recompute unread. */
+    val activityVersion get() = threadActivityStore.version
+
     suspend fun unreadThreadIds(items: List<ThreadListItem>): Set<ThreadId> = coroutineScope {
         val userId = matrixClient.sessionId
         val metadata = threadMetadataRepository.read(room.roomId)
@@ -44,7 +50,10 @@ class ThreadUnreadCalculator(
             async {
                 val receipt = room.userReadReceiptTimestamp(item.threadId, userId).getOrNull()
                 val baseline = threadReadBaseline(receipt, metadata[item.threadId]?.readTs)
-                item.threadId.takeIf { item.isUnread(baseline) }
+                // The SDK's latest-event timestamp is clamped to the thread root, so a reply never
+                // compared newer than the read baseline. Use the resolved true timestamp when known.
+                val resolved = item.resolvedLatestTimestamp(threadActivityStore)
+                item.threadId.takeIf { item.isUnread(baseline, resolved) }
             }
         }.awaitAll().filterNotNull().toSet()
     }
