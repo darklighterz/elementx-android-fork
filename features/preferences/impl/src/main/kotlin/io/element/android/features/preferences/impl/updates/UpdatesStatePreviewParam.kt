@@ -18,7 +18,7 @@ open class UpdatesStatePreviewParam : PreviewParameterProvider<UpdatesState> {
 
 fun anUpdatesState(
     installedSha: String? = "0662dea4bc79",
-    host: String = "192.168.8.175:8899",
+    host: String = "192.168.0.44:8899",
     remote: Updater.Remote? = null,
     isNewer: Boolean = false,
     downloadedPath: String? = null,

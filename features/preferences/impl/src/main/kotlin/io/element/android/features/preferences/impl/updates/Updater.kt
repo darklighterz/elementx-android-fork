@@ -74,12 +74,12 @@ object Updater {
         if (h.startsWith("https://")) h = h.removePrefix("https://")
         val host = h.substringBefore('/')
         val port = host.substringAfter(':', "")
-        if (host.isEmpty()) throw IllegalStateException("type the host's address, for example 192.168.8.175:8899")
+        if (host.isEmpty()) throw IllegalStateException("type the host's address, for example 192.168.0.44:8899")
         if (port.isNotEmpty() && port.toIntOrNull() == null) {
-            throw IllegalStateException("\"$host\" is not an address with a numeric port — try 192.168.8.175:8899")
+            throw IllegalStateException("\"$host\" is not an address with a numeric port — try 192.168.0.44:8899")
         }
         if (!host.substringBefore(':').matches(Regex("""[0-9A-Za-z._\-]+"""))) {
-            throw IllegalStateException("\"$host\" does not look like an address — try 192.168.8.175:8899")
+            throw IllegalStateException("\"$host\" does not look like an address — try 192.168.0.44:8899")
         }
         return "http://$host"
     }

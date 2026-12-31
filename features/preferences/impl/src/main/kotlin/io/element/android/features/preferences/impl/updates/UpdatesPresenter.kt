@@ -27,7 +27,7 @@ class UpdatesPresenter(
 
     companion object {
         /** The LAN host this fork builds against; editable in the screen when DHCP moves it. */
-        const val DEFAULT_HOST = "192.168.8.175:8899"
+        const val DEFAULT_HOST = "192.168.0.44:8899"
     }
 
     @Composable

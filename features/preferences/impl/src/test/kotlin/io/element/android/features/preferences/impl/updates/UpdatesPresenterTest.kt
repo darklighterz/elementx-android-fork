@@ -19,7 +19,7 @@ class UpdatesPresenterTest {
     fun `present - shows the installed build and the default host, with nothing to download`() = runTest {
         createUpdatesPresenter(FakeAppUpdater()).testWithLifecycleOwner {
             val state = consumeItemsUntilPredicate { it.installedSha != null }.last()
-            assertThat(state.host).isEqualTo("192.168.8.175:8899")
+            assertThat(state.host).isEqualTo("192.168.0.44:8899")
             assertThat(state.installedSha).isEqualTo("aaaa1111aaaa")
             assertThat(state.isNewer).isFalse()
             assertThat(state.remote).isNull()
